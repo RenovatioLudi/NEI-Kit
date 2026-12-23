@@ -18,6 +18,7 @@ import org.joml.Matrix4f;
 //#if >1.21.1
 import net.minecraft.client.input.KeyEvent;
 //#endif
+import net.minecraft.world.item.ItemStack;
 
 /** What the loader modules call on the client. */
 public final class Client {
@@ -76,6 +77,11 @@ public final class Client {
     }
 
     /** Recipe categories for command completion: the plan's, the hidden ones, and any tab with a machine block. */
+    /** The viewer's recipe tabs' own machine lists, which NEI's lookup by name leaves out. */
+    public static List<ItemStack> tabMachines(String title) {
+        return tabs == null ? List.of() : tabs.machines(title);
+    }
+
     static Set<String> knownCategories() {
         Set<String> categories = new LinkedHashSet<>();
         Plan plan = tracker.plan();
@@ -84,9 +90,7 @@ public final class Client {
         });
         plan.blocked.forEach(step -> categories.add(step.category));
         categories.addAll(NeiKit.settings.hiddenCategories);
-        if (tabs != null && tracker.viewer != null) {
-            tabs.titles().stream().filter(title -> !tracker.viewer.catalysts(title).isEmpty()).forEach(categories::add);
-        }
+        if (tabs != null) categories.addAll(tabs.machineTitles());
         return categories;
     }
 

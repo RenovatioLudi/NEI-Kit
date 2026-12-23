@@ -15,6 +15,7 @@ import codechicken.nei.bookmark.TreeView;
 import codechicken.nei.item.FluidDisplay;
 import codechicken.nei.recipe.RecipeView;
 import gtnhqol.neikit.NeiKit;
+import gtnhqol.neikit.client.Client;
 import gtnhqol.neikit.client.Viewer;
 import gtnhqol.neikit.core.Recipe;
 import java.lang.reflect.Field;
@@ -28,6 +29,12 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.Screen;
+//#if >=26.1.2
+import net.minecraft.resources.Identifier;
+//#else
+import net.minecraft.resources.ResourceLocation;
+//#endif
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 
@@ -214,7 +221,9 @@ public final class Nei implements Viewer {
     @Override
     public List<ItemStack> catalysts(String category) {
         List<ItemStack> known = catalysts.get(category);
-        return known == null || known.isEmpty() ? API.catalystsFor(category) : known;
+        if (known != null && !known.isEmpty()) return known;
+        List<ItemStack> registered = API.catalystsFor(category);
+        return registered.isEmpty() ? Client.tabMachines(category) : registered;
     }
 
     @Override
@@ -229,7 +238,15 @@ public final class Nei implements Viewer {
 
     @Override
     public ItemStack stack(String id) {
-        return FluidDisplay.stackOf(id);
+        ItemStack known = FluidDisplay.stackOf(id);
+        if (!known.isEmpty()) return known;
+        // NEI's lookup leaves out plain items, whose id is just the registry name.
+        //#if >=26.1.2
+        Identifier name = Identifier.tryParse(id);
+        //#else
+        ResourceLocation name = ResourceLocation.tryParse(id);
+        //#endif
+        return name == null ? ItemStack.EMPTY : BuiltInRegistries.ITEM.getOptional(name).map(ItemStack::new).orElse(known);
     }
 
     @Override

@@ -8,6 +8,7 @@ import gtnhqol.neikit.preparation.client.PrepScreen;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IClickableIngredientFactory;
 import mezz.jei.api.gui.handlers.IGlobalGuiHandler;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
@@ -19,6 +20,7 @@ import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.world.item.ItemStack;
 //#if >=26.1.2
 import net.minecraft.resources.Identifier;
 //#else
@@ -72,7 +74,9 @@ public final class NeiKitJeiPlugin implements IModPlugin {
 
     private static <T> Tabs.Category category(IRecipeManager manager, IRecipeCategory<T> category) {
         var type = category.getRecipeType();
-        return new Tabs.Category(type.getUid().toString(), category.getTitle().getString(), hide -> {
+        // JEI's newer name for this lookup is missing from the older versions built here.
+        List<ItemStack> machines = manager.createRecipeCatalystLookup(type).get(VanillaTypes.ITEM_STACK).toList();
+        return new Tabs.Category(type.getUid().toString(), category.getTitle().getString(), machines, hide -> {
             if (hide) manager.hideRecipeCategory(type);
             else manager.unhideRecipeCategory(type);
         });

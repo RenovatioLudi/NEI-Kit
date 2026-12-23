@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Hides recipe tabs through JEI's API, which NEI Rewrite honours. Reordering tabs needs an API NEI does not have yet,
@@ -23,9 +24,10 @@ public final class Tabs {
     /**
      * @param id the category's JEI id
      * @param title the name on its tab
+     * @param machines what is listed as making its recipes
      * @param hide hides the category, or shows it again
      */
-    public record Category(String id, String title, Consumer<Boolean> hide) {}
+    public record Category(String id, String title, List<ItemStack> machines, Consumer<Boolean> hide) {}
 
     private final Path listing;
     private final Set<String> hidden = new HashSet<>();
@@ -43,9 +45,19 @@ public final class Tabs {
         if (!categories.isEmpty()) writeListing();
     }
 
-    /** The names on the loaded tabs. */
-    List<String> titles() {
-        return categories.stream().map(Category::title).toList();
+    /** The names on the loaded tabs that have a machine. NEI names the crafting table's two kinds itself. */
+    List<String> machineTitles() {
+        return categories.stream()
+                .filter(category -> !category.machines().isEmpty() && !category.id().equals("minecraft:crafting"))
+                .map(Category::title).toList();
+    }
+
+    /** The machines on the tab with this name, or on the crafting tab for NEI's two names for its recipes. */
+    List<ItemStack> machines(String title) {
+        boolean crafting = title.equals("Shaped Crafting") || title.equals("Shapeless Crafting");
+        return categories.stream()
+                .filter(category -> category.title().equals(title) || crafting && category.id().equals("minecraft:crafting"))
+                .findFirst().map(Category::machines).orElse(List.of());
     }
 
     /** Hides what the config lists and brings back what it no longer does. Other mods' hidden tabs are left alone. */

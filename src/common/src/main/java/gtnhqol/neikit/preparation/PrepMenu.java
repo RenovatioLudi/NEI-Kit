@@ -117,9 +117,12 @@ public final class PrepMenu extends AbstractContainerMenu {
         //#endif
     }
 
+    // As with a vanilla crafting table, the menu outlives death until the player entity is removed, which is when
+    // the grid and the cursor are dropped. Closing it at once would put them into the dead player's inventory, and
+    // respawning throws that away. Requests from a dead player are refused in Preparation.
     @Override
     public boolean stillValid(Player who) {
-        return who.isAlive();
+        return true;
     }
 
     @Override
