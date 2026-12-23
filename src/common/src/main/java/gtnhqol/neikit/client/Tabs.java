@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,15 +35,27 @@ public final class Tabs {
      */
     public record Category(String id, String title, List<ItemStack> machines, Consumer<Boolean> hide) {}
 
-    /** NEI draws these itself, under its own ids. */
-    private static final Map<String, List<String>> NEI_IDS = Map.of(
-            "minecraft:crafting", List.of("nei:shaped_crafting", "nei:shapeless_crafting"),
-            "Shaped Crafting", List.of("nei:shaped_crafting"),
-            "Shapeless Crafting", List.of("nei:shapeless_crafting"),
-            "minecraft:stonecutting", List.of("nei:stonecutting"),
-            "Stonecutting", List.of("nei:stonecutting"),
-            "minecraft:smithing", List.of("nei:smithing"),
-            "Smithing", List.of("nei:smithing"));
+    /** NEI draws these itself, under its own ids. A furnace's tab is named after the block there, not the recipes. */
+    private static final Map<String, List<String>> NEI_IDS = neiIds();
+
+    private static Map<String, List<String>> neiIds() {
+        Map<String, List<String>> ids = new HashMap<>();
+        alias(ids, "minecraft:crafting", "Crafting", "nei:shaped_crafting", "nei:shapeless_crafting");
+        ids.put("Shaped Crafting", List.of("nei:shaped_crafting"));
+        ids.put("Shapeless Crafting", List.of("nei:shapeless_crafting"));
+        alias(ids, "minecraft:stonecutting", "Stonecutting", "nei:stonecutting");
+        alias(ids, "minecraft:smithing", "Smithing", "nei:smithing");
+        alias(ids, "minecraft:smelting", "Smelting", "nei:station/minecraft/furnace");
+        alias(ids, "minecraft:blasting", "Blasting", "nei:station/minecraft/blast_furnace");
+        alias(ids, "minecraft:smoking", "Smoking", "nei:station/minecraft/smoker");
+        alias(ids, "minecraft:campfire_cooking", "Campfire Cooking", "nei:station/minecraft/campfire");
+        return ids;
+    }
+
+    private static void alias(Map<String, List<String>> ids, String category, String title, String... tabs) {
+        ids.put(category, List.of(tabs));
+        ids.put(title, List.of(tabs));
+    }
 
     private final Path listing;
     private final Viewer viewer;

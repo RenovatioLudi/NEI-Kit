@@ -40,6 +40,8 @@ final class Tracker {
     private final LanServer lan = new LanServer();
     private Viewer.Selection selection;
     private Plan plan = Plan.NO_TREE;
+    /** The plan for what is carried now, which the next refresh shows. */
+    private Plan calculated;
     private Map<String, Long> stock;
     private Map<String, Long> staged = Map.of();
     /** Set by the Preparation Area. */
@@ -166,18 +168,14 @@ final class Tracker {
             return;
         }
         completeVersion = null;
-        if (!changed && now.equals(version) && code.equals(language) && plan != Plan.SNAPSHOT_OFF
-                && plan != Plan.NO_TREE) {
-            return;
-        }
-        Plan next = calculate(current);
-        if (next == Plan.COMPLETE) completeVersion = now;
-        // Between refreshes only completion is shown at once.
-        if (scheduled || next == Plan.COMPLETE) {
+        if (changed || !now.equals(version) || !code.equals(language)) {
             version = now;
             language = code;
-            plan = next;
+            calculated = calculate(current);
         }
+        if (calculated == Plan.COMPLETE) completeVersion = now;
+        // Between refreshes only completion is shown at once.
+        if (scheduled || calculated == Plan.COMPLETE) plan = calculated;
     }
 
     private Plan calculate(Map<String, Long> current) {
