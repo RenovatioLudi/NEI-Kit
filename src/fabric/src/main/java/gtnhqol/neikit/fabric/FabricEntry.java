@@ -3,6 +3,7 @@ package gtnhqol.neikit.fabric;
 import gtnhqol.neikit.NeiKit;
 import gtnhqol.neikit.Packets;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 //#if <=1.20.1
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -17,6 +18,7 @@ public final class FabricEntry implements ModInitializer {
     @Override
     public void onInitialize() {
         NeiKit.storage = new FabricStorage();
+        NeiKit.init(FabricLoader.getInstance().getConfigDir());
         FabricPlayerData.register();
         NeiKit.contentsOf = FabricStorage::contentsOf;
 

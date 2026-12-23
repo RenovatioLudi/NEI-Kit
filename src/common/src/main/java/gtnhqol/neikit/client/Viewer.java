@@ -60,6 +60,15 @@ public interface Viewer {
     /** The crafting-mode bookmark group under the mouse, or null. */
     Selection hoveredGroup(double mouseX, double mouseY);
 
-    /** Moves up to these totals into the player's inventory from the open container. */
-    void pull(Map<String, Long> totals);
+    /** The group of the crafting tree open over this screen, or null. */
+    Selection tree(Screen screen);
+
+    /** True while the player types in one of the viewer's text fields. */
+    boolean typing();
+
+    /** The viewer's own "pull materials" for a whole group; {@code missing} leaves out what is already carried. */
+    void pullGroup(Selection group, boolean missing);
+
+    /** Moves up to these amounts into the player's inventory from the open container. */
+    void pull(Map<String, Long> amounts);
 }

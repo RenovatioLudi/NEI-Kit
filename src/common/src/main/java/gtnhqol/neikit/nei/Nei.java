@@ -48,6 +48,8 @@ public final class Nei implements Viewer {
     private Method hoveredGroup;
     private Method containerPull;
     private Method containerAvailable;
+    private Method treeFor;
+    private Method pullGroup;
     private Object openOverlay;
     private boolean broken;
     private final Map<String, List<ItemStack>> catalysts = new HashMap<>();
@@ -169,12 +171,10 @@ public final class Nei implements Viewer {
                     byRecipe.computeIfAbsent(item.recipeId, key -> new ArrayList<>()).add(item);
                 }
             }
-            List<String> order = new ArrayList<>(math.craftOrder());
-            byRecipe.keySet().stream().filter(key -> !order.contains(key)).forEach(order::add);
+            // The order of the bookmarks, as in the original. The plan and the pull sort by dependency themselves.
             List<Recipe> recipes = new ArrayList<>();
-            for (String key : order) {
+            for (String key : byRecipe.keySet()) {
                 List<BookmarkGrid.Item> slots = byRecipe.get(key);
-                if (slots == null) continue;
                 List<Recipe.Input> inputs = new ArrayList<>();
                 List<Recipe.Output> outputs = new ArrayList<>();
                 for (BookmarkGrid.Item slot : slots) {
@@ -291,14 +291,56 @@ public final class Nei implements Viewer {
     }
 
     @Override
-    public void pull(Map<String, Long> totals) {
+    public Selection tree(Screen screen) {
+        if (broken) return null;
+        try {
+            if (treeFor == null) {
+                treeFor = Class.forName("codechicken.nei.client.NEIClientEvents", false, Nei.class.getClassLoader())
+                        .getDeclaredMethod("treeFor", Screen.class);
+                treeFor.setAccessible(true);
+            }
+            Object overlay = treeFor.invoke(null, screen);
+            if (overlay == null) return null;
+            TreeView view = (TreeView) viewField.get(overlay);
+            return new Tracked(view.grid, view.groupId);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            fail(e);
+            return null;
+        }
+    }
+
+    @Override
+    public boolean typing() {
+        try {
+            return API.isTyping();
+        } catch (LinkageError e) {
+            return false;
+        }
+    }
+
+    @Override
+    public void pullGroup(Selection group, boolean missing) {
+        if (!(group instanceof Tracked tracked)) return;
+        try {
+            if (pullGroup == null) {
+                pullGroup = containerPullClass().getDeclaredMethod("pullGroup", int.class, boolean.class);
+                pullGroup.setAccessible(true);
+            }
+            pullGroup.invoke(null, tracked.groupId, missing);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            NeiKit.LOGGER.warn("Could not pull materials through NEI", e);
+        }
+    }
+
+    @Override
+    public void pull(Map<String, Long> amounts) {
         try {
             if (containerPull == null) {
                 containerPull = containerPullClass().getDeclaredMethod("pull", List.class, Set.class, boolean.class);
                 containerPull.setAccessible(true);
             }
             List<BookmarkGrid.Item> items = new ArrayList<>();
-            totals.forEach((id, amount) ->
+            amounts.forEach((id, amount) ->
                     items.add(new BookmarkGrid.Item(id, (int) Math.min(amount, Integer.MAX_VALUE), 0)));
             containerPull.invoke(null, items, Set.of(), false);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {

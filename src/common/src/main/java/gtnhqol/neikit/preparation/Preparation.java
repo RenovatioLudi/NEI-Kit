@@ -48,14 +48,19 @@ public final class Preparation {
             }
             return;
         }
+        // Answered even for a dead or watching player: the client asks only once.
+        if (action.op() == PrepPackets.SUBSCRIBE) {
+            Stock stock = Stock.of(player);
+            // Sending everything is costly, so not more than once a second.
+            if (stock.subscribed >= 0 && player.tickCount - stock.subscribed < 20) return;
+            stock.subscribed = player.tickCount;
+            stock.resend();
+            stock.commit(player);
+            return;
+        }
         if (!player.isAlive() || player.isSpectator()) return;
         switch (action.op()) {
             case PrepPackets.OPEN -> open(player);
-            case PrepPackets.SUBSCRIBE -> {
-                Stock stock = Stock.of(player);
-                stock.resend();
-                stock.commit(player);
-            }
             case PrepPackets.TAKE -> {
                 if (args.length == 7) take(player, args);
             }
@@ -169,6 +174,7 @@ public final class Preparation {
             // Only vanilla's own classes: a subclass may be a server menu that must not be emptied behind its back.
             pullContainer(player, menu, stock, Moves.Priority.values()[args[1]], args);
         } else {
+            NeiKit.toPlayer.accept(player, new PrepPackets.Notice(PrepPackets.REFUSED, args[0], 0));
             return;
         }
         menu.broadcastChanges();
@@ -211,7 +217,9 @@ public final class Preparation {
             ItemStack wanted = menu.slots.get(named).getItem();
             if (wanted.isEmpty()) continue;
             int kind = items.kind(wanted);
-            staged += Moves.pull(source, storage, stock.capacity(), held, priority, kind, args[i + 1],
+            // A stack too big to be sent to the client is never stored.
+            Moves.Priority route = Stock.size(wanted, player) > Stock.STACK_BYTES ? Moves.Priority.PLAYER_ONLY : priority;
+            staged += Moves.pull(source, storage, stock.capacity(), held, route, kind, args[i + 1],
                     items.limit.applyAsInt(kind));
         }
         for (int i = 0; i < slots.size(); i++) {

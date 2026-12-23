@@ -43,6 +43,11 @@ public final class Tabs {
         if (!categories.isEmpty()) writeListing();
     }
 
+    /** The names on the loaded tabs. */
+    List<String> titles() {
+        return categories.stream().map(Category::title).toList();
+    }
+
     /** Hides what the config lists and brings back what it no longer does. Other mods' hidden tabs are left alone. */
     void apply() {
         Settings settings = NeiKit.settings;

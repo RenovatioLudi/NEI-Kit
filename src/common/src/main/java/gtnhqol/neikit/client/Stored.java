@@ -19,8 +19,8 @@ public interface Stored {
         return null;
     }
 
-    /** NEI's pull key without modifiers. True when the press is used up. */
-    default boolean pullKey(Screen screen, double mouseX, double mouseY) {
+    /** Moves these amounts out of the screen's container or out of the area. False where the area has no part. */
+    default boolean pull(Screen screen, Map<String, Long> materials) {
         return false;
     }
 }

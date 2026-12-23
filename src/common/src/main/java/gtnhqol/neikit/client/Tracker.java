@@ -239,11 +239,17 @@ final class Tracker {
 
     /** The area's "Take" button: the same pull, for the tracked tree. */
     void takeTracked(Minecraft mc, Screen screen) {
-        if (viewer == null || mc.player == null || selection == null || !selection.alive() || !selection.crafting()
+        take(mc, screen, selection);
+    }
+
+    /** The craftable pull for a tree. True when it was tried. */
+    boolean take(Minecraft mc, Screen screen, Viewer.Selection tree) {
+        if (viewer == null || mc.player == null || tree == null || !tree.alive() || !tree.crafting()
                 || !viewer.canPull(screen)) {
-            return;
+            return false;
         }
-        pull(mc, screen, selection);
+        pull(mc, screen, tree);
+        return true;
     }
 
     Viewer.Selection selection() {
@@ -276,7 +282,6 @@ final class Tracker {
             add(held, stack);
             heldStacks.add(stack);
         }
-        Map<String, Long> carried = new HashMap<>(held);
         Map<String, Long> source = new HashMap<>();
         List<ItemStack> sourceStacks = new ArrayList<>();
         List<ItemStack> area = stored.area(screen);
@@ -303,10 +308,7 @@ final class Tracker {
         Map<String, Long> materials = CraftablePull.select(request.chain().recipes(), held, source, tanks,
                 inMachines(request));
         if (materials.isEmpty()) return;
-        // NEI's pull tops the player up to a total, so what is already carried is added on.
-        Map<String, Long> totals = new HashMap<>();
-        materials.forEach((id, amount) -> totals.put(id, amount + carried.getOrDefault(id, 0L)));
-        viewer.pull(totals);
+        if (!stored.pull(screen, materials)) viewer.pull(materials);
     }
 
     private void tanks(List<CraftablePull.Tank> into, List<ItemStack> stacks, boolean onHand) {

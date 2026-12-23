@@ -62,7 +62,9 @@ public final class NeiKit {
     private NeiKit() {
     }
 
+    /** Called by both sides' entry points; on a client with the mod the second call does nothing. */
     public static void init(Path configDir) {
+        if (settings != null) return;
         settings = new Settings(configDir.resolve(MODID + ".properties"));
         try {
             settings.load();

@@ -51,6 +51,7 @@ public final class ForgeEntry {
         NeiKit.storage = new ForgeStorage();
         NeiKit.contentsOf = ForgeStorage::contentsOf;
 
+        NeiKit.init(FMLPaths.CONFIGDIR.get());
         Preparation.playerData = new ForgePlayerData();
 
         Map<ResourceLocation, EventNetworkChannel> channels = new HashMap<>();

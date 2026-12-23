@@ -23,6 +23,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
@@ -145,7 +147,11 @@ public final class PrepClient implements Stored {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) return;
-        if (notice.op() == PrepPackets.OPENED) {
+        if (notice.op() == PrepPackets.REFUSED) {
+            PrepNei.refused(notice.first());
+        } else if (notice.op() == PrepPackets.OPENED) {
+            // A request the server dropped must not keep its stack unclickable.
+            pending.clear();
             // The server has put these back in the inventory.
             player.inventoryMenu.setCarried(ItemStack.EMPTY);
             PrepMenu menu = new PrepMenu(notice.first(), player.getInventory(), () -> used() == 0);
@@ -234,13 +240,17 @@ public final class PrepClient implements Stored {
     }
 
     @Override
-    public boolean pullKey(Screen screen, double mouseX, double mouseY) {
+    public boolean pull(Screen screen, Map<String, Long> materials) {
         Viewer viewer = Client.viewer();
-        // Over a bookmark group NEI pulls that group; elsewhere the key does what "Take" does.
-        if (!(screen instanceof PrepScreen) || viewer == null || viewer.hoveredGroup(mouseX, mouseY) != null) {
+        if (viewer == null || !available() || !(screen instanceof AbstractContainerScreen<?> container)
+                || !(screen instanceof PrepScreen || screen.getClass() == ContainerScreen.class
+                        || screen.getClass() == ShulkerBoxScreen.class)) {
             return false;
         }
-        Client.takeTracked(screen);
+        List<ItemStack> wanted = new ArrayList<>();
+        materials.forEach((id, amount) ->
+                wanted.add(viewer.stack(id).copyWithCount((int) Math.min(amount, Integer.MAX_VALUE))));
+        PrepNei.pull(container, wanted);
         return true;
     }
 

@@ -68,7 +68,7 @@ public final class Commands {
                     return 1;
                 })));
         handler.then(Commands.<S>literal("assign")
-                .then(Commands.<S, String>argument("id", StringArgumentType.greedyString()).suggests(Commands.<S>categories())
+                .then(Commands.<S, String>argument("id", greedy()).suggests(Commands.<S>categories())
                         .executes(context -> {
                             assign((color, message) -> say(feedback, context.getSource(), color, message),
                                     StringArgumentType.getString(context, "id"));
@@ -79,7 +79,7 @@ public final class Commands {
             return 1;
         }));
         handler.then(Commands.<S>literal("display")
-                .then(Commands.<S, String>argument("id and true or false", StringArgumentType.greedyString())
+                .then(Commands.<S, String>argument("id and true or false", greedy())
                         .suggests(Commands.<S>categories()).executes(context -> {
                             display((color, message) -> say(feedback, context.getSource(), color, message),
                                     StringArgumentType.getString(context, "id and true or false"));
@@ -105,6 +105,15 @@ public final class Commands {
         return LiteralArgumentBuilder.literal(name);
     }
 
+    // 26.4 has its own string arguments; a command tree holding brigadier's can't be sent on.
+    private static com.mojang.brigadier.arguments.ArgumentType<String> greedy() {
+        //#if >=26.4
+        return net.minecraft.commands.arguments.StringArgument.greedyString();
+        //#else
+        return StringArgumentType.greedyString();
+        //#endif
+    }
+
     private static <S, T> RequiredArgumentBuilder<S, T> argument(String name,
             com.mojang.brigadier.arguments.ArgumentType<T> type) {
         return RequiredArgumentBuilder.argument(name, type);
@@ -113,6 +122,17 @@ public final class Commands {
     private static <S> SuggestionProvider<S> categories() {
         return (context, builder) -> {
             String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
+            // After a whole category name, "display" takes true or false.
+            int space = typed.lastIndexOf(' ');
+            if (space > 0 && context.getNodes().stream().anyMatch(node -> node.getNode().getName().equals("display"))
+                    && Client.knownCategories().stream()
+                            .anyMatch(id -> id.equalsIgnoreCase(typed.substring(0, space)))) {
+                var after = builder.createOffset(builder.getStart() + space + 1);
+                for (String value : new String[] {"true", "false"}) {
+                    if (value.startsWith(typed.substring(space + 1))) after.suggest(value);
+                }
+                return after.buildFuture();
+            }
             for (String id : Client.knownCategories()) {
                 if (id.toLowerCase(Locale.ROOT).startsWith(typed)) builder.suggest(id);
             }

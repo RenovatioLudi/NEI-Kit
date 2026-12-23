@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 //#if <=1.21.1
 import net.minecraft.client.gui.GuiGraphics;
@@ -167,8 +168,8 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
             if (status == null) continue;
             gfx.push();
             gfx.raise();
-            Layout.Cell before = i > 0 ? cell(i - 1) : page > 0 ? pages.get(page - 1).get(Layout.PAGE - 1) : null;
-            // A bar marks where a recipe's group starts.
+            Layout.Cell before = i > 0 ? cell(i - 1) : null;
+            // A bar marks where a recipe's group starts, also at the top of a page it runs on to.
             if (before == null || !cell.recipe().equals(before.recipe())) gfx.fill(x, y + 1, x + 1, y + 17, 0xFFDFD6E8);
             gfx.translate(x + 9, y);
             gfx.scale(0.5F);
@@ -226,7 +227,7 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
         int width = 0;
         for (Object part : row) {
             if (part instanceof Component text) width += Gfx.font().width(text);
-            else if (!((ItemStack) part).isEmpty()) width += 12;
+            else if (!((ItemStack) part).isEmpty()) width += 14;
         }
         return width;
     }
@@ -255,10 +256,10 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
                 } else if (!((ItemStack) part).isEmpty()) {
                     gfx.push();
                     gfx.translate(left, top);
-                    gfx.scale(0.625F);
+                    gfx.scale(0.75F);
                     gfx.item((ItemStack) part, 0, 0, "");
                     gfx.pop();
-                    left += 12;
+                    left += 14;
                 }
             }
         }
@@ -282,6 +283,19 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
         return tooltipY;
     }
 
+    /** Over the chest slot: what the chest there says, then what the slot is for. Null elsewhere. */
+    private List<Component> chestLines(int x, int y) {
+        Slot slot = menu.slots.get(PrepMenu.CHEST);
+        if (!menu.getCarried().isEmpty() || x < leftPos + slot.x - 1 || x >= leftPos + slot.x + 17
+                || y < topPos + slot.y - 1 || y >= topPos + slot.y + 17) {
+            return null;
+        }
+        List<Component> lines = new ArrayList<>();
+        if (slot.hasItem()) lines.addAll(getTooltipFromItem(minecraft, slot.getItem()));
+        lines.add(Component.translatable("neikit.preparation.chests.tooltip").withStyle(ChatFormatting.GRAY));
+        return lines;
+    }
+
     //#if <=1.21.1
     @Override
     public void render(GuiGraphics graphics, int x, int y, float partialTick) {
@@ -290,7 +304,9 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
         dim(graphics);
         super.render(graphics, x, y, partialTick);
         int tooltipY = hoverBox(new Gfx(graphics));
-        if (tooltipY < 0) renderTooltip(graphics, x, y);
+        List<Component> chest = chestLines(x, y);
+        if (chest != null) graphics.renderComponentTooltip(font, chest, x, y);
+        else if (tooltipY < 0) renderTooltip(graphics, x, y);
         else graphics.renderTooltip(font, content(cell(hovered(x, y))), x, tooltipY);
     }
 
@@ -351,6 +367,11 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
     }
 
     private boolean ownTooltip(GuiGraphicsExtractor graphics, int x, int y) {
+        List<Component> chest = chestLines(x, y);
+        if (chest != null) {
+            graphics.setComponentTooltipForNextFrame(font, chest, x, y);
+            return true;
+        }
         int tooltipY = hoverBox(new Gfx(graphics));
         if (tooltipY >= 0) graphics.setTooltipForNextFrame(font, content(cell(hovered(x, y))), x, tooltipY);
         return tooltipY >= 0;
@@ -413,8 +434,9 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
     private boolean wheel(double x, double y, double amount) {
         int index = hovered(x, y);
         if (index < 0) return false;
-        // Scrolling up takes one item out, as in the original. Nothing can be scrolled in.
-        if (amount > 0 && PrepNei.wheel() && menu.getCarried().isEmpty()) take(cell(index), 1, Moves.SHIFT, 0);
+        // Scrolling up takes one item out, or down with NEI's wheel directions swapped. Nothing can be scrolled in.
+        boolean out = amount != 0 && (amount > 0) != PrepNei.wheelSwapped();
+        if (out && PrepNei.wheel() && menu.getCarried().isEmpty()) take(cell(index), 1, Moves.SHIFT, 0);
         return true;
     }
 
@@ -538,12 +560,12 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
             String now = !shiftDown() ? "transfer" : controlDown() ? "empty" : "fill";
             if (now.equals(mode)) return;
             mode = now;
-            ChatFormatting color = switch (now) {
-                case "fill" -> ChatFormatting.GOLD;
-                case "empty" -> ChatFormatting.RED;
-                default -> ChatFormatting.WHITE;
+            int color = switch (now) {
+                case "fill" -> 0xFFD45C;
+                case "empty" -> 0xFF6666;
+                default -> 0xFFFFFF;
             };
-            setMessage(Component.translatable("neikit.preparation." + now).withStyle(color));
+            setMessage(Component.translatable("neikit.preparation." + now).withStyle(style -> style.withColor(color)));
             setTooltip(Tooltip.create(Component.translatable("neikit.preparation." + now + ".tooltip")));
         }
 

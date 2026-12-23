@@ -6,6 +6,7 @@ import gtnhqol.neikit.preparation.Preparation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -15,6 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class NeoForgeMod {
 
     public NeoForgeMod(IEventBus modBus) {
+        NeiKit.init(FMLPaths.CONFIGDIR.get());
         NeiKit.storage = new NeoForgeStorage();
         Preparation.playerData = new NeoForgePlayerData();
         NeiKit.contentsOf = NeoForgeStorage::contentsOf;

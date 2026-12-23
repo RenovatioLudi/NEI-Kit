@@ -6,12 +6,15 @@ import codechicken.nei.api.IBookmarkContainerHandler;
 import codechicken.nei.api.RecipeTransferHandler;
 import codechicken.nei.recipe.RecipeView;
 import gtnhqol.neikit.NeiKit;
+import gtnhqol.neikit.client.Compat;
 import gtnhqol.neikit.preparation.PrepMenu;
 import gtnhqol.neikit.preparation.PrepPackets;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
@@ -42,6 +45,42 @@ final class PrepNei {
     static boolean wheel() {
         try {
             return NEIConfig.WHEEL_TRANSFER.getAsBoolean();
+        } catch (LinkageError e) {
+            return false;
+        }
+    }
+
+    // The last chest pull sent to the server, to be redone NEI's way if the server refuses it.
+    private static final Map<Class<?>, IBookmarkContainerHandler> OWN = new HashMap<>();
+    private static AbstractContainerScreen<?> sentFrom;
+    private static List<ItemStack> sent = List.of();
+
+    /** Takes these amounts from an open chest or from the area's stored items. */
+    static void pull(AbstractContainerScreen<?> screen, List<ItemStack> items) {
+        if (screen instanceof PrepScreen) {
+            pullStored(screen.getMenu().containerId, items);
+        } else {
+            sentFrom = screen;
+            sent = List.copyOf(items);
+            pullChest(screen.getMenu(), items);
+        }
+    }
+
+    /** The server leaves this container alone; NEI's own handler moves the items by clicking. */
+    static void refused(int window) {
+        AbstractContainerScreen<?> screen = sentFrom;
+        sentFrom = null;
+        if (screen == null || screen.getMenu().containerId != window
+                || Compat.screen(Minecraft.getInstance()) != screen) {
+            return;
+        }
+        IBookmarkContainerHandler own = OWN.get(screen.getClass());
+        if (own != null) own.pullBookmarkItemsFromContainer(screen, sent);
+    }
+
+    static boolean wheelSwapped() {
+        try {
+            return NEIConfig.WHEEL_TRANSFER_INVERT.getAsBoolean();
         } catch (LinkageError e) {
             return false;
         }
@@ -83,6 +122,7 @@ final class PrepNei {
     private static void chests(Class<? extends AbstractContainerScreen<?>> type) {
         IBookmarkContainerHandler own = handler(type);
         if (own == null) return;
+        OWN.put(type, own);
         API.registerBookmarkContainerHandler(type, new IBookmarkContainerHandler() {
             @Override
             public List<ItemStack> getStorageStacks(AbstractContainerScreen<?> screen) {
@@ -91,7 +131,7 @@ final class PrepNei {
 
             @Override
             public void pullBookmarkItemsFromContainer(AbstractContainerScreen<?> screen, List<ItemStack> items) {
-                if (PrepClient.INSTANCE.available()) pullChest(screen.getMenu(), items);
+                if (PrepClient.INSTANCE.available()) pull(screen, items);
                 else own.pullBookmarkItemsFromContainer(screen, items);
             }
         });
@@ -111,7 +151,7 @@ final class PrepNei {
     }
 
     private static void pullChest(AbstractContainerMenu menu, List<ItemStack> items) {
-        Player player = net.minecraft.client.Minecraft.getInstance().player;
+        Player player = Minecraft.getInstance().player;
         if (player == null) return;
         List<Integer> pairs = new ArrayList<>();
         for (ItemStack wanted : items) {

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -74,7 +75,7 @@ public final class Client {
         openConfig = true;
     }
 
-    /** The recipe categories seen in the current plan, and those hidden from markers. For command completion. */
+    /** Recipe categories for command completion: the plan's, the hidden ones, and any tab with a machine block. */
     static Set<String> knownCategories() {
         Set<String> categories = new LinkedHashSet<>();
         Plan plan = tracker.plan();
@@ -83,6 +84,9 @@ public final class Client {
         });
         plan.blocked.forEach(step -> categories.add(step.category));
         categories.addAll(NeiKit.settings.hiddenCategories);
+        if (tabs != null && tracker.viewer != null) {
+            tabs.titles().stream().filter(title -> !tracker.viewer.catalysts(title).isEmpty()).forEach(categories::add);
+        }
         return categories;
     }
 
@@ -107,7 +111,7 @@ public final class Client {
     }
     //#endif
 
-    /** Draws the HUD and the machine panels. Nothing shows while a screen is open or the HUD is hidden. */
+    /** Draws the outlines, the HUD over them and the machine panels on top. Nothing shows behind a screen. */
     public static void render(Gfx gfx) {
         Minecraft mc = Minecraft.getInstance();
         Plan plan = tracker.plan();
@@ -117,18 +121,27 @@ public final class Client {
         }
         int width = mc.getWindow().getGuiScaledWidth();
         int height = mc.getWindow().getGuiScaledHeight();
-        PanelLayout.Box hud = NeiKit.settings.hudEnabled ? Hud.draw(gfx, width, height, plan, tracker.viewer) : null;
+        Matrix4f projection;
+        Vec3 position;
+        float frame;
         //#if <=1.21.1
-        if (camera != null) tracker.markers.draw(gfx, width, height, hud, viewProjection, camera, partial);
+        projection = viewProjection;
+        position = camera;
+        frame = partial;
         //#elif 26.1.2
         var view = mc.gameRenderer.getMainCamera();
-        tracker.markers.draw(gfx, width, height, hud, view.getViewRotationProjectionMatrix(new Matrix4f()),
-                view.position(), mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        projection = view.getViewRotationProjectionMatrix(new Matrix4f());
+        position = view.position();
+        frame = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         //#else
         var view = mc.gameRenderer.mainCamera();
-        tracker.markers.draw(gfx, width, height, hud, view.getViewRotationProjectionMatrix(new Matrix4f()),
-                view.position(), mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        projection = view.getViewRotationProjectionMatrix(new Matrix4f());
+        position = view.position();
+        frame = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         //#endif
+        if (position != null) tracker.markers.outlines(gfx, width, height, projection, position, frame);
+        PanelLayout.Box hud = NeiKit.settings.hudEnabled ? Hud.draw(gfx, width, height, plan, tracker.viewer) : null;
+        if (position != null) tracker.markers.draw(gfx, width, height, hud, projection, position, frame);
     }
 
     public static void stored(Stored stored) {
@@ -149,23 +162,29 @@ public final class Client {
         tracker.takeTracked(Minecraft.getInstance(), screen);
     }
 
-    /** NEI's pull key with Ctrl over a crafting group. Returns true when the press is used up. */
+    /**
+     * NEI's pull key: with Ctrl over a crafting group, or with a crafting tree open, which NEI itself leaves alone.
+     * Returns true when the press is used up.
+     */
     //#if <=1.21.1
     public static boolean keyPressed(Screen screen, int key, int scancode) {
-        if (Screen.hasShiftDown() || Screen.hasAltDown()) return false;
         KeyMapping pull = tracker.viewer == null ? null : tracker.viewer.pullKey();
-        return pull != null && pull.matches(key, scancode) && pull(screen, Screen.hasControlDown());
+        return pull != null && !Screen.hasAltDown() && pull.matches(key, scancode)
+                && pull(screen, Screen.hasControlDown(), Screen.hasShiftDown());
     }
     //#else
     public static boolean keyPressed(Screen screen, KeyEvent event) {
-        if (event.hasShiftDown() || event.hasAltDown()) return false;
         KeyMapping pull = tracker.viewer == null ? null : tracker.viewer.pullKey();
-        return pull != null && pull.matches(event) && pull(screen, event.hasControlDown());
+        return pull != null && !event.hasAltDown() && pull.matches(event)
+                && pull(screen, event.hasControlDown(), event.hasShiftDown());
     }
     //#endif
 
-    private static boolean pull(Screen screen, boolean control) {
+    private static boolean pull(Screen screen, boolean control, boolean shift) {
         Minecraft mc = Minecraft.getInstance();
+        Viewer viewer = tracker.viewer;
+        // Ctrl+V is also paste, so a text field comes first.
+        if (viewer.typing() || screen.getFocused() instanceof EditBox) return false;
         //#if <=26.3
         double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
         double y = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
@@ -173,6 +192,12 @@ public final class Client {
         double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
         double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
         //#endif
-        return control ? tracker.startPull(mc, screen, x, y) : tracker.stored.pullKey(screen, x, y);
+        if (control && !shift && tracker.startPull(mc, screen, x, y)) return true;
+        Viewer.Selection tree = viewer.tree(screen);
+        if (tree == null) return false;
+        if (control && !shift) return tracker.take(mc, screen, tree);
+        if (!viewer.canPull(screen) || !tree.crafting()) return false;
+        viewer.pullGroup(tree, shift);
+        return true;
     }
 }

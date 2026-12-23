@@ -168,6 +168,14 @@ public final class PrepMenu extends AbstractContainerMenu {
         if (stock != null && player instanceof ServerPlayer server) stock.commit(server);
     }
 
+    // A click made against an old view of the menu is answered with this instead of broadcastChanges. The chest
+    // slot has to be saved after those too, or a disconnect right after could double or lose the chests.
+    @Override
+    public void broadcastFullState() {
+        super.broadcastFullState();
+        if (stock != null && player instanceof ServerPlayer server) stock.commit(server);
+    }
+
     @Override
     public void removed(Player who) {
         super.removed(who);

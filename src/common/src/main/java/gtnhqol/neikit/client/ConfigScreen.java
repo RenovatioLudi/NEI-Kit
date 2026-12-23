@@ -81,6 +81,12 @@ public final class ConfigScreen extends Screen {
             }
         });
 
+        row += ROW;
+        addRenderableWidget(Button.builder(destination(), button -> {
+            settings.pullPriority = settings.pullPriority.next();
+            button.setMessage(destination());
+        }).bounds(right, row, COLUMN, 20).build());
+
         row = top + 7 * ROW;
         int wide = 2 * COLUMN + 4;
         field(left, row, wide, "machines.hiddenCategories", join(settings.hiddenCategories),
@@ -109,6 +115,11 @@ public final class ConfigScreen extends Screen {
     private static Component corner() {
         return CommonComponents.optionNameValue(label("hud.corner"),
                 Component.translatable("neikit.config.hud.corner." + NeiKit.settings.corner.name().toLowerCase(java.util.Locale.ROOT)));
+    }
+
+    private static Component destination() {
+        return CommonComponents.optionNameValue(label("preparation.pullPriority"),
+                Component.translatable("neikit.preparation.priority." + NeiKit.settings.pullPriority.name()));
     }
 
     private void toggle(int x, int y, String key, Supplier<Boolean> get, Consumer<Boolean> set) {
@@ -181,8 +192,16 @@ public final class ConfigScreen extends Screen {
         Compat.setScreen(minecraft, parent);
     }
 
+    // The original's settings screen leaves the game running.
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     @Override
     public void removed() {
+        // Also reached when another screen takes this one's place.
         NeiKit.saveSettings();
+        Client.applyConfig();
     }
 }

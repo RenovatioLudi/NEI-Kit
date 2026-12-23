@@ -4,6 +4,7 @@ import gtnhqol.neikit.Packets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 import net.minecraft.world.item.ItemStack;
 //#if >=1.21.1
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -36,6 +37,8 @@ public final class PrepPackets {
     public static final int OPENED = 0;
     /** request, count */
     public static final int TAKEN = 1;
+    /** window: the server does not move items for this kind of container; the client's own way has to. */
+    public static final int REFUSED = 2;
 
     /** Where a FILL source index points. */
     public static final int NONE = 0;
@@ -189,14 +192,24 @@ public final class PrepPackets {
             return new Contents(enabled, capacity, reset, last, entries);
         }
 
-        /** The changes split into packets. */
-        static List<Contents> batches(boolean enabled, int capacity, boolean reset, List<Entry> changes) {
+        /** The changes split into packets of at most 16 stacks and about {@link Stock#STACK_BYTES}. */
+        static List<Contents> batches(boolean enabled, int capacity, boolean reset, List<Entry> changes,
+                ToIntFunction<ItemStack> size) {
             List<Contents> packets = new ArrayList<>();
-            for (int start = 0; start < changes.size() || start == 0; start += BATCH) {
-                int end = Math.min(changes.size(), start + BATCH);
+            int start = 0;
+            do {
+                int end = start;
+                long bytes = 0;
+                while (end < changes.size() && end - start < BATCH) {
+                    ItemStack stack = changes.get(end).stack();
+                    bytes += stack.isEmpty() ? 0 : size.applyAsInt(stack);
+                    if (end > start && bytes > Stock.STACK_BYTES) break;
+                    end++;
+                }
                 packets.add(new Contents(enabled, capacity, reset && start == 0, end == changes.size(),
                         List.copyOf(changes.subList(start, end))));
-            }
+                start = end;
+            } while (start < changes.size());
             return packets;
         }
     }

@@ -328,8 +328,32 @@ final class Markers {
 
     private record Placed(Projected at, Panel panel, PanelLayout.Box box) {}
 
+    private boolean drawable(Minecraft mc) {
+        return !markers.isEmpty() && level != null && mc.level == level && mc.player != null
+                && plan.state == Plan.State.ACTIVE;
+    }
+
+    private static boolean near(Vec3 player, BlockPos pos, double radius) {
+        double dx = pos.getX() + 0.5 - player.x;
+        double dy = pos.getY() + 0.5 - player.y;
+        double dz = pos.getZ() + 0.5 - player.z;
+        return dx * dx + dy * dy + dz * dz <= radius * radius;
+    }
+
+    /** The outlines, drawn first so that the HUD lies over them. */
+    void outlines(Gfx gfx, int screenWidth, int screenHeight, Matrix4f viewProjection, Vec3 camera, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!NeiKit.settings.machineOutline || !drawable(mc)) return;
+        Vec3 player = mc.player.getPosition(partialTick);
+        for (Marker marker : markers) {
+            if (near(player, marker.pos(), NeiKit.settings.machineRadius)) {
+                outline(gfx, marker, viewProjection, camera, screenWidth, screenHeight);
+            }
+        }
+    }
+
     /**
-     * Draws outlines and panels. Called with the HUD, so nothing shows while a screen is open or the HUD is hidden.
+     * Draws the panels. Called with the HUD, so nothing shows while a screen is open or the HUD is hidden.
      *
      * @param viewProjection the frame's projection times view rotation
      * @param camera the camera's position in the world
@@ -337,20 +361,13 @@ final class Markers {
     void draw(Gfx gfx, int screenWidth, int screenHeight, PanelLayout.Box hud, Matrix4f viewProjection, Vec3 camera,
             float partialTick) {
         Minecraft mc = Minecraft.getInstance();
-        if (markers.isEmpty() || level == null || mc.level != level || mc.player == null
-                || plan.state != Plan.State.ACTIVE) {
-            return;
-        }
+        if (!drawable(mc)) return;
         Vec3 player = mc.player.getPosition(partialTick);
         double radius = NeiKit.settings.machineRadius;
         List<Projected> visible = new ArrayList<>();
         for (Marker marker : markers) {
             BlockPos pos = marker.pos();
-            double dx = pos.getX() + 0.5 - player.x;
-            double dy = pos.getY() + 0.5 - player.y;
-            double dz = pos.getZ() + 0.5 - player.z;
-            if (dx * dx + dy * dy + dz * dz > radius * radius) continue;
-            if (NeiKit.settings.machineOutline) outline(gfx, marker, viewProjection, camera, screenWidth, screenHeight);
+            if (!near(player, pos, radius)) continue;
             Vector4f clip = clip(viewProjection, camera, pos.getX() + 0.5, pos.getY() + 0.5 + 0.58, pos.getZ() + 0.5);
             if (clip.w > 0 && Math.abs(clip.x) <= clip.w && Math.abs(clip.y) <= clip.w && Math.abs(clip.z) <= clip.w) {
                 visible.add(new Projected(marker, (clip.x / clip.w + 1) * 0.5F * screenWidth,
