@@ -351,9 +351,11 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        // Menu slots queue their own tooltips and the first one queued stays, so the chest slot's goes first.
+        List<Component> chest = chestLines(graphics.mouseX(), graphics.mouseY());
+        if (chest != null) graphics.setComponentTooltipForNextFrame(font, chest, graphics.mouseX(), graphics.mouseY());
         super.extractRenderState(graphics);
-        // Menu slots show their own tooltips here; only the stored items need one.
-        ownTooltip(graphics, graphics.mouseX(), graphics.mouseY());
+        if (chest == null) ownTooltip(graphics, graphics.mouseX(), graphics.mouseY());
     }
     //#endif
 

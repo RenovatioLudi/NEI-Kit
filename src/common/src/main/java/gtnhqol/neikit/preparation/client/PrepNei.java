@@ -71,7 +71,7 @@ final class PrepNei {
         AbstractContainerScreen<?> screen = sentFrom;
         sentFrom = null;
         if (screen == null || screen.getMenu().containerId != window
-                || Compat.screen(Minecraft.getInstance()) != screen) {
+                || Compat.screen(Minecraft.getInstance()) != screen || !screen.getMenu().getCarried().isEmpty()) {
             return;
         }
         IBookmarkContainerHandler own = OWN.get(screen.getClass());

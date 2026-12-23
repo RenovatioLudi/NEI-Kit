@@ -4,7 +4,9 @@ import gtnhqol.neikit.NeiKit;
 import gtnhqol.neikit.preparation.logic.Moves;
 import gtnhqol.neikit.preparation.logic.Slots;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -211,6 +213,8 @@ public final class Preparation {
         Slots storage = items.read(List.of(stock.items));
         Slots held = items.read(inventory(player));
         int staged = 0;
+        // Measuring a stack means writing it out, and one packet can name the same stack many times.
+        Map<Integer, Boolean> tooBig = new HashMap<>();
         for (int i = 2; i + 1 < args.length; i += 2) {
             int named = args[i];
             if (named < 0 || named >= menu.slots.size()) continue;
@@ -218,7 +222,8 @@ public final class Preparation {
             if (wanted.isEmpty()) continue;
             int kind = items.kind(wanted);
             // A stack too big to be sent to the client is never stored.
-            Moves.Priority route = Stock.size(wanted, player) > Stock.STACK_BYTES ? Moves.Priority.PLAYER_ONLY : priority;
+            boolean big = tooBig.computeIfAbsent(kind, key -> Stock.size(wanted, player) > Stock.STACK_BYTES);
+            Moves.Priority route = big ? Moves.Priority.PLAYER_ONLY : priority;
             staged += Moves.pull(source, storage, stock.capacity(), held, route, kind, args[i + 1],
                     items.limit.applyAsInt(kind));
         }
