@@ -102,5 +102,5 @@
   "neikit.config.hud.corner.top_right": "Top right",
   "neikit.config.hud.corner.bottom_left": "Bottom left",
   "neikit.config.hud.corner.bottom_right": "Bottom right",
-  "neikit.command.recipetabs.noOrder": "This NEI version can't reorder recipe tabs yet; only hiding works."
+  "neikit.command.recipetabs.noOrder": "This NEI version cannot reorder recipe tabs; only hiding works."
 }

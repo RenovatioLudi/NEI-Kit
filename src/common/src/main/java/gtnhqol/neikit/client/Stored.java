@@ -19,6 +19,11 @@ public interface Stored {
         return null;
     }
 
+    /** The stored stacks the viewer should count as carried. */
+    default List<ItemStack> carried() {
+        return List.of();
+    }
+
     /** Moves these amounts out of the screen's container or out of the area. False where the area has no part. */
     default boolean pull(Screen screen, Map<String, Long> materials) {
         return false;

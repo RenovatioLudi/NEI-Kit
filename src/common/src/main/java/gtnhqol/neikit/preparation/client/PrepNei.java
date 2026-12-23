@@ -7,6 +7,7 @@ import codechicken.nei.api.RecipeTransferHandler;
 import codechicken.nei.recipe.RecipeView;
 import gtnhqol.neikit.NeiKit;
 import gtnhqol.neikit.client.Compat;
+import gtnhqol.neikit.core.Settings;
 import gtnhqol.neikit.preparation.PrepMenu;
 import gtnhqol.neikit.preparation.PrepPackets;
 import java.lang.reflect.Field;
@@ -127,6 +128,14 @@ final class PrepNei {
             @Override
             public List<ItemStack> getStorageStacks(AbstractContainerScreen<?> screen) {
                 return own.getStorageStacks(screen);
+            }
+
+            // What goes into the area needs no free inventory slot. An older NEI never asks this.
+            @Override
+            public boolean needsInventoryRoom(AbstractContainerScreen<?> screen) {
+                boolean area = PrepClient.INSTANCE.available()
+                        && NeiKit.settings.pullPriority != Settings.PullPriority.PLAYER_ONLY;
+                return !area && own.needsInventoryRoom(screen);
             }
 
             @Override

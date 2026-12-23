@@ -2,22 +2,27 @@ package gtnhqol.neikit.client;
 
 import gtnhqol.neikit.NeiKit;
 import gtnhqol.neikit.core.Settings;
+import gtnhqol.neikit.core.TabRules;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Hides recipe tabs through JEI's API, which NEI Rewrite honours. Reordering tabs needs an API NEI does not have yet,
- * so the order list is only checked for now.
+ * Orders and hides recipe tabs through NEI Rewrite. Without it, or with one too old for that, hides them through JEI's
+ * API.
  */
 public final class Tabs {
 
@@ -29,12 +34,25 @@ public final class Tabs {
      */
     public record Category(String id, String title, List<ItemStack> machines, Consumer<Boolean> hide) {}
 
+    /** NEI draws these itself, under its own ids. */
+    private static final Map<String, List<String>> NEI_IDS = Map.of(
+            "minecraft:crafting", List.of("nei:shaped_crafting", "nei:shapeless_crafting"),
+            "Shaped Crafting", List.of("nei:shaped_crafting"),
+            "Shapeless Crafting", List.of("nei:shapeless_crafting"),
+            "minecraft:stonecutting", List.of("nei:stonecutting"),
+            "Stonecutting", List.of("nei:stonecutting"),
+            "minecraft:smithing", List.of("nei:smithing"),
+            "Smithing", List.of("nei:smithing"));
+
     private final Path listing;
+    private final Viewer viewer;
     private final Set<String> hidden = new HashSet<>();
     private List<Category> categories = List.of();
+    private boolean ordered;
 
-    Tabs(Path listing) {
+    Tabs(Path listing, Viewer viewer) {
         this.listing = listing;
+        this.viewer = viewer;
     }
 
     /** The JEI plugin hands over every category once recipes are loaded, and an empty list when they are dropped. */
@@ -60,9 +78,20 @@ public final class Tabs {
                 .flatMap(category -> category.machines().stream()).toList();
     }
 
-    /** Hides what the config lists and brings back what it no longer does. Other mods' hidden tabs are left alone. */
+    /** Hides what the config lists and brings back what it no longer does. */
     void apply() {
+        if (viewer != null && viewer.ordersTabs()) {
+            TabRules rules = NeiKit.settings.tabRules();
+            Set<String> out = ids(rules.hidden);
+            List<String> first = ids(rules.order.keySet()).stream().filter(id -> !out.contains(id)).toList();
+            // Each call replaces every mod's, so say nothing until there is something to say.
+            if (first.isEmpty() && out.isEmpty() && !ordered) return;
+            viewer.setRecipeTabs(first, out);
+            ordered = !first.isEmpty() || !out.isEmpty();
+            return;
+        }
         Settings settings = NeiKit.settings;
+        // Other mods' hidden tabs are left alone.
         for (Category category : categories) {
             boolean hide = settings.tabHidden.contains(category.id()) || settings.tabHidden.contains(category.title());
             try {
@@ -74,8 +103,27 @@ public final class Tabs {
         }
     }
 
+    /** A config entry can be a JEI category id, an NEI tab id or a tab's name; this is every id it can stand for. */
+    private Set<String> ids(Collection<String> entries) {
+        List<Viewer.Tab> tabs = viewer.recipeTabs();
+        Set<String> ids = new LinkedHashSet<>();
+        for (String entry : entries) {
+            ids.add(entry);
+            ids.addAll(NEI_IDS.getOrDefault(entry, List.of()));
+            for (Category category : categories) {
+                if (category.title().equals(entry)) ids.add(category.id());
+            }
+            for (Viewer.Tab tab : tabs) {
+                if (tab.title().equals(entry)) ids.add(tab.id());
+            }
+        }
+        return ids;
+    }
+
     private void writeListing() {
-        List<String> lines = categories.stream().map(category -> category.id() + " - " + category.title()).sorted().toList();
+        Set<String> lines = new TreeSet<>();
+        categories.forEach(category -> lines.add(category.id() + " - " + category.title()));
+        if (viewer != null) viewer.recipeTabs().forEach(tab -> lines.add(tab.id() + " - " + tab.title()));
         try {
             Files.createDirectories(listing.getParent());
             Files.write(listing, lines, StandardCharsets.UTF_8);
@@ -89,10 +137,17 @@ public final class Tabs {
             say.accept(ChatFormatting.RED, new Commands.Message("noWorld"));
             return;
         }
-        Set<String> known = new HashSet<>();
+        writeListing();
+        Set<String> known = new HashSet<>(NEI_IDS.keySet());
         for (Category category : categories) {
             known.add(category.id());
             known.add(category.title());
+        }
+        if (viewer != null) {
+            viewer.recipeTabs().forEach(tab -> {
+                known.add(tab.id());
+                known.add(tab.title());
+            });
         }
         Settings settings = NeiKit.settings;
         List<Commands.Message> warnings = new ArrayList<>();
@@ -103,7 +158,9 @@ public final class Tabs {
         for (String id : settings.tabHidden) {
             if (!known.contains(id)) warnings.add(new Commands.Message("recipetabs.unknownHidden", id));
         }
-        if (!settings.tabOrder.isEmpty()) warnings.add(new Commands.Message("recipetabs.noOrder"));
+        if (!settings.tabOrder.isEmpty() && (viewer == null || !viewer.ordersTabs())) {
+            warnings.add(new Commands.Message("recipetabs.noOrder"));
+        }
         warnings.forEach(warning -> say.accept(ChatFormatting.YELLOW, warning));
         if (warnings.isEmpty()) say.accept(ChatFormatting.GREEN, new Commands.Message("recipetabs.valid"));
     }

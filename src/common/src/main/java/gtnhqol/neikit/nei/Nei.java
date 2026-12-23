@@ -2,32 +2,37 @@ package gtnhqol.neikit.nei;
 
 import codechicken.nei.Bookmarks;
 import codechicken.nei.api.API;
+import codechicken.nei.api.BookmarkGroup;
+import codechicken.nei.api.BookmarkGroupId;
+import codechicken.nei.api.ChainPlan;
+import codechicken.nei.api.Hotkey;
 import codechicken.nei.api.RecipeId;
 import codechicken.nei.api.RecipeInfo;
-import codechicken.nei.client.NEIKeys;
+import codechicken.nei.api.RecipeTab;
 import codechicken.nei.bookmark.BookmarkGrid;
 import codechicken.nei.bookmark.ReadableNumber;
-import codechicken.nei.bookmark.TreeGraph;
-import codechicken.nei.bookmark.TreeMath;
 import codechicken.nei.bookmark.TreeState;
-import codechicken.nei.bookmark.TreeStats;
-import codechicken.nei.bookmark.TreeView;
+import codechicken.nei.client.NEIKeys;
 import codechicken.nei.item.FluidDisplay;
 import codechicken.nei.recipe.RecipeView;
 import gtnhqol.neikit.NeiKit;
 import gtnhqol.neikit.client.Client;
 import gtnhqol.neikit.client.Viewer;
 import gtnhqol.neikit.core.Recipe;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.EnumSet;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 //#if >=26.1.2
 import net.minecraft.resources.Identifier;
@@ -39,49 +44,51 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 
 /**
- * The only class that touches NEI Rewrite. It uses {@code codechicken.nei.api} where that has the data, and otherwise
- * NEI internals that are not promised to stay: the open tree (two private fields, by reflection), its chain math and
- * stats, bookmark grids, stack ids and the container pull. NEI Rewrite has been asked for API calls to replace them.
- * Any failure turns the feature off with one log line instead of crashing.
+ * The only class that touches NEI Rewrite. It uses {@code codechicken.nei.api} wherever a call exists. For the rest it
+ * uses NEI internals that are not promised to stay: the tree's inventory snapshot button, stack ids, the container pull
+ * and the short number format. A NEI Rewrite without the calls turns crafting tracking off; any other failure does the
+ * same with one log line instead of crashing.
  */
 public final class Nei implements Viewer {
 
-    /** NEI names the vanilla categories by title. */
-    private static final Set<String> WORKBENCH = Set.of("Shaped Crafting", "Shapeless Crafting");
+    /** The calls added for this mod, which an older NEI Rewrite lacks. */
+    private static final List<String> CALLS = List.of("getTreeGroup", "onTreeChanged", "refreshTree", "solveChain",
+            "addPullKey", "addGroupHotkeys", "addAvailableItems", "getRecipeTabs", "setRecipeTabs");
 
-    private Field treeField;
-    private Field viewField;
-    private Field panelField;
-    private Method hoveredGroup;
+    private final boolean calls;
+    private boolean broken;
     private Method containerPull;
     private Method containerAvailable;
-    private Method treeFor;
     private Method pullGroup;
-    private Object openOverlay;
-    private boolean broken;
+    private Tracked opened;
+    /** NEI's bookmark groups as last read, or null after they changed. */
+    private Map<BookmarkGroupId, BookmarkGroup> groups;
+    private Object groupsWorld;
     private final Map<String, List<ItemStack>> catalysts = new HashMap<>();
     private final Map<RecipeId, Info> infos = new HashMap<>();
 
-    private record Info(String category, boolean found) {}
+    private record Info(String category, boolean crafting, boolean found) {}
 
-    public static Viewer create() {
-        Nei nei = new Nei();
-        try {
-            Class<?> events = Class.forName("codechicken.nei.client.NEIClientEvents", false, Nei.class.getClassLoader());
-            Class<?> overlay = Class.forName("codechicken.nei.client.CraftingTreeOverlay", false, Nei.class.getClassLoader());
-            nei.treeField = accessible(events.getDeclaredField("tree"));
-            nei.viewField = accessible(overlay.getDeclaredField("view"));
-            nei.panelField = accessible(events.getDeclaredField("BOOKMARKS"));
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
-            NeiKit.LOGGER.warn("This NEI version can't be read; crafting tracking is off", e);
-            return null;
-        }
-        return nei;
+    private Nei(boolean calls) {
+        this.calls = calls;
     }
 
-    private static Field accessible(Field field) {
-        field.setAccessible(true);
-        return field;
+    public static Viewer create() {
+        boolean calls = hasCalls();
+        if (!calls) {
+            NeiKit.LOGGER.warn("This NEI Rewrite is too old for crafting tracking; update it");
+        }
+        return new Nei(calls);
+    }
+
+    private static boolean hasCalls() {
+        try {
+            Class<?> api = Class.forName("codechicken.nei.api.API", false, Nei.class.getClassLoader());
+            Set<String> names = Arrays.stream(api.getMethods()).map(Method::getName).collect(Collectors.toSet());
+            return names.containsAll(CALLS);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return false;
+        }
     }
 
     private void fail(Throwable cause) {
@@ -89,133 +96,219 @@ public final class Nei implements Viewer {
         broken = true;
     }
 
+    private boolean tracking() {
+        return calls && !broken;
+    }
+
     @Override
-    public Selection selected(Selection previous) {
-        if (broken) return null;
+    public void listen(Hooks hooks) {
+        if (!tracking()) return;
         try {
-            Object overlay = treeField.get(null);
-            if (overlay == openOverlay) return previous;
-            openOverlay = overlay;
-            if (overlay == null) return previous;
-            TreeView view = (TreeView) viewField.get(overlay);
-            return new Tracked(view.grid, view.groupId);
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            API.onTreeChanged(group -> {
+                groups = null;
+                group.ifPresent(key -> opened = new Tracked(key));
+            });
+            API.onBookmarksChanged(() -> groups = null);
+            API.addPullKey((screen, key, missingOnly) -> {
+                groups = null;
+                return tracking() && hooks.pullKey(screen, new Tracked(key), missingOnly);
+            });
+            API.addGroupHotkeys(key -> !tracking() ? List.of() : hooks.groupHotkeys(new Tracked(key)).stream()
+                    .map(hint -> new Hotkey(hint.keys(), hint.text())).toList());
+            API.addAvailableItems(hooks::availableItems);
+        } catch (LinkageError | RuntimeException e) {
             fail(e);
-            return null;
         }
     }
 
-    private final class Tracked implements Selection {
-        private final BookmarkGrid grid;
-        private final int groupId;
-        private final BookmarkGrid.Group group;
+    @Override
+    public Selection selected(Selection previous) {
+        if (!tracking()) return null;
+        if (opened == null) return previous;
+        Selection next = opened;
+        opened = null;
+        return next;
+    }
 
-        Tracked(BookmarkGrid grid, int groupId) {
-            this.grid = grid;
-            this.groupId = groupId;
-            group = grid.group(groupId);
-        }
-
-        @Override
-        public boolean alive() {
-            return !broken && group != null && grid.groups.get(groupId) == group && Bookmarks.pages().contains(grid)
-                    && !grid.groupItems(groupId).isEmpty();
-        }
-
-        @Override
-        public boolean snapshot() {
-            return TreeState.of(group).useInventorySnapshot;
-        }
-
-        @Override
-        public boolean crafting() {
-            return group.crafting;
-        }
-
-        @Override
-        public Object version() {
-            List<Object> version = new ArrayList<>();
-            version.add(this);
-            for (BookmarkGrid.Item item : grid.groupItems(groupId)) {
-                version.add(List.of(item.id, item.amount, item.factor, item.type, String.valueOf(item.recipeId),
-                        String.valueOf(item.options), item.chanced, item.catalyst));
+    private BookmarkGroup group(BookmarkGroupId key) {
+        // Bookmarks may be kept per world, and loading them is not a change NEI reports.
+        Object world = Minecraft.getInstance().level;
+        if (groups == null || world != groupsWorld) {
+            groupsWorld = world;
+            Map<BookmarkGroupId, BookmarkGroup> read = new HashMap<>();
+            for (BookmarkGroup group : API.getBookmarkGroups()) {
+                read.put(new BookmarkGroupId(group.page(), group.id()), group);
             }
-            version.add(Set.copyOf(group.collapsedRecipes));
-            return version;
+            groups = read;
+        }
+        return groups.get(key);
+    }
+
+    private final class Tracked implements Selection {
+        private BookmarkGroupId key;
+        private BookmarkGroup seen;
+        private Set<RecipeId> recipes = Set.of();
+        private boolean gone;
+
+        Tracked(BookmarkGroupId key) {
+            this.key = key;
+            found();
         }
 
-        @Override
-        public Chain chain(Map<String, Long> stock) {
+        /** The group as it is now, or null once it is gone. */
+        private BookmarkGroup found() {
+            if (gone || !tracking()) return null;
             try {
-                return compute(stock);
+                BookmarkGroup group = group(key);
+                if (group != null && group == seen) return group;
+                Set<RecipeId> now = group == null ? Set.of() : recipes(group);
+                // A removed group's number goes to the next new one, and a removed page moves the later ones up.
+                if (group == null || !recipes.isEmpty() && !now.isEmpty() && Collections.disjoint(recipes, now)) {
+                    group = moved();
+                    if (group == null) {
+                        gone = true;
+                        return null;
+                    }
+                    key = new BookmarkGroupId(group.page(), group.id());
+                    now = recipes;
+                }
+                recipes = now;
+                seen = group;
+                return group;
             } catch (LinkageError | RuntimeException e) {
                 fail(e);
                 return null;
             }
         }
 
-        private Chain compute(Map<String, Long> stock) {
-            List<BookmarkGrid.Item> held = new ArrayList<>();
-            stock.forEach((id, amount) -> held.add(new BookmarkGrid.Item(id, (int) Math.min(amount, Integer.MAX_VALUE), 0)));
-            List<BookmarkGrid.Item> items = grid.groupItems(groupId);
-            TreeMath math = TreeMath.of(items, held, group.collapsedRecipes);
-            if (!math.hasOutputs()) return null;
+        /** This group on another page, or null. */
+        private BookmarkGroup moved() {
+            if (recipes.isEmpty()) return null;
+            for (BookmarkGroup other : groups.values()) {
+                if (other.id() == key.id() && recipes(other).equals(recipes)) return other;
+            }
+            return null;
+        }
+
+        private Set<RecipeId> recipes(BookmarkGroup group) {
+            return group.items().stream().map(BookmarkGroup.Item::recipe).filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+        }
+
+        @Override
+        public boolean alive() {
+            return found() != null;
+        }
+
+        @Override
+        public boolean snapshot() {
+            if (found() == null) return false;
+            try {
+                // NEI has no call for this button.
+                if (key.page() >= Bookmarks.pages().size()) return false;
+                BookmarkGrid.Group group = Bookmarks.pages().get(key.page()).groups.get(key.id());
+                return group != null && TreeState.of(group).useInventorySnapshot;
+            } catch (LinkageError | RuntimeException e) {
+                fail(e);
+                return false;
+            }
+        }
+
+        @Override
+        public boolean crafting() {
+            BookmarkGroup group = found();
+            return group != null && group.craftingChain();
+        }
+
+        @Override
+        public Object version() {
+            List<Object> version = new ArrayList<>();
+            version.add(this);
+            BookmarkGroup group = found();
+            if (group == null) return version;
+            for (BookmarkGroup.Item item : group.items()) {
+                version.add(List.of(Nei.this.id(item.stack()), item.amount(), item.factor(), item.role(),
+                        String.valueOf(item.recipe()), item.chanced(), item.consumed(),
+                        item.alternatives().stream().map(Nei.this::id).toList()));
+            }
+            version.add(Set.copyOf(group.collapsed()));
+            return version;
+        }
+
+        @Override
+        public Chain chain(Map<String, Long> stock) {
+            BookmarkGroup group = found();
+            if (group == null) return null;
+            try {
+                return compute(group, stock);
+            } catch (LinkageError | RuntimeException e) {
+                fail(e);
+                return null;
+            }
+        }
+
+        private Chain compute(BookmarkGroup group, Map<String, Long> stock) {
+            Map<String, List<BookmarkGroup.Item>> byRecipe = new LinkedHashMap<>();
+            for (BookmarkGroup.Item item : group.items()) {
+                if (item.recipe() != null && item.role() != BookmarkGroup.Role.PLAIN) {
+                    byRecipe.computeIfAbsent(item.recipe().key(), k -> new ArrayList<>()).add(item);
+                }
+            }
+            List<ItemStack> held = new ArrayList<>();
+            stock.forEach((id, amount) -> {
+                // NEI works out a filled container's fluid from the container.
+                if (isFluid(id)) return;
+                ItemStack stack = Nei.this.stack(id);
+                if (!stack.isEmpty()) held.add(stack.copyWithCount((int) Math.min(amount, Integer.MAX_VALUE)));
+            });
+            ChainPlan plan = API.solveChain(key, held).orElse(null);
+            if (plan == null) return null;
 
             Map<String, Long> missing = new LinkedHashMap<>();
-            TreeGraph graph = new TreeGraph();
-            graph.rebuild(math);
-            List<TreeStats.Block> blocks = TreeStats.of(math, graph, true,
-                    EnumSet.of(TreeStats.Section.INGREDIENTS_NEEDED), (item, recipe) -> "");
-            for (TreeStats.Block block : blocks) {
-                for (TreeStats.Entry entry : block.entries()) {
-                    missing.merge(entry.itemId(), entry.amount(), Long::sum);
-                }
+            for (ChainPlan.Amount amount : plan.missing()) {
+                missing.merge(Nei.this.id(amount.stack()), amount.amount(), Long::sum);
             }
+            Map<String, Long> runs = new HashMap<>();
+            for (BookmarkGroup.Step step : plan.steps()) runs.merge(step.recipe().key(), step.runs(), Long::sum);
 
-            Map<String, List<BookmarkGrid.Item>> byRecipe = new LinkedHashMap<>();
-            for (BookmarkGrid.Item item : items) {
-                if (item.recipeId != null && item.type != 0) {
-                    byRecipe.computeIfAbsent(item.recipeId, key -> new ArrayList<>()).add(item);
-                }
-            }
             // The order of the bookmarks, as in the original. The plan and the pull sort by dependency themselves.
             List<Recipe> recipes = new ArrayList<>();
-            for (String key : byRecipe.keySet()) {
-                List<BookmarkGrid.Item> slots = byRecipe.get(key);
+            byRecipe.forEach((recipe, slots) -> {
                 List<Recipe.Input> inputs = new ArrayList<>();
                 List<Recipe.Output> outputs = new ArrayList<>();
-                for (BookmarkGrid.Item slot : slots) {
-                    if (slot.type == 1) {
-                        outputs.add(new Recipe.Output(slot.id, slot.factor, slot.chanced));
-                    } else if (slot.factor > 0) {
+                RecipeId recipeId = null;
+                for (BookmarkGroup.Item slot : slots) {
+                    if (slot.role() == BookmarkGroup.Role.RESULT) {
+                        outputs.add(new Recipe.Output(Nei.this.id(slot.stack()), slot.factor(), slot.chanced()));
+                        if (recipeId == null) recipeId = slot.recipe();
+                    } else if (slot.factor() > 0) {
+                        String chosen = Nei.this.id(slot.stack());
                         List<String> options = new ArrayList<>();
-                        options.add(slot.id);
-                        if (slot.options != null) {
-                            slot.options.stream().filter(option -> !option.equals(slot.id)).forEach(options::add);
-                        }
-                        inputs.add(new Recipe.Input(options, slot.factor, !slot.catalyst));
+                        options.add(chosen);
+                        slot.alternatives().stream().map(Nei.this::id)
+                                .filter(option -> !options.contains(option)).forEach(options::add);
+                        inputs.add(new Recipe.Input(options, slot.factor(), slot.consumed()));
                     }
                 }
-                if (outputs.isEmpty()) continue;
-                String category = category(outputs.get(0).id(), key);
-                recipes.add(new Recipe(outputs.get(0).id() + '\n' + key, category, title(category),
-                        WORKBENCH.contains(category), math.runs(key), inputs, outputs));
-            }
-            return new Chain(recipes, missing);
+                if (outputs.isEmpty()) return;
+                Info info = info(recipeId);
+                recipes.add(new Recipe(outputs.get(0).id() + '\n' + recipe, info.category(), title(info.category()),
+                        info.crafting(), runs.getOrDefault(recipe, 0L), inputs, outputs));
+            });
+            return recipes.isEmpty() ? null : new Chain(recipes, missing);
         }
     }
 
-    /** The recipe's category, and remembers its catalysts for machine markers. */
-    private String category(String item, String key) {
-        RecipeId id = new RecipeId(item, key);
+    /** The recipe's category and kind, and remembers its catalysts for machine markers. */
+    private Info info(RecipeId id) {
         Info info = infos.get(id);
         if (info == null || !info.found()) {
             RecipeInfo recipe = API.findRecipe(id).orElse(null);
-            info = recipe == null ? new Info("", false) : new Info(recipe.type(), true);
+            info = recipe == null ? new Info("", false, false) : new Info(recipe.type(), recipe.crafting(), true);
             if (recipe != null) catalysts.put(recipe.type(), recipe.catalysts());
             infos.put(id, info);
         }
-        return info.category();
+        return info;
     }
 
     @Override
@@ -292,38 +385,36 @@ public final class Nei implements Viewer {
     }
 
     @Override
-    public Selection hoveredGroup(double mouseX, double mouseY) {
-        if (broken) return null;
+    public Selection tree(Screen screen) {
+        if (!tracking()) return null;
         try {
-            Object panel = panelField.get(null);
-            if (hoveredGroup == null) hoveredGroup = panel.getClass().getMethod("hoveredGroup", double.class, double.class);
-            int group = (Integer) hoveredGroup.invoke(panel, mouseX, mouseY);
-            if (group < 0) return null;
-            Tracked tracked = new Tracked(Bookmarks.grid(), group);
-            return tracked.group != null && tracked.group.crafting ? tracked : null;
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            groups = null;
+            return API.getTreeGroup().map(Tracked::new).orElse(null);
+        } catch (LinkageError | RuntimeException e) {
             fail(e);
             return null;
         }
     }
 
     @Override
-    public Selection tree(Screen screen) {
-        if (broken) return null;
-        try {
-            if (treeFor == null) {
-                treeFor = Class.forName("codechicken.nei.client.NEIClientEvents", false, Nei.class.getClassLoader())
-                        .getDeclaredMethod("treeFor", Screen.class);
-                treeFor.setAccessible(true);
-            }
-            Object overlay = treeFor.invoke(null, screen);
-            if (overlay == null) return null;
-            TreeView view = (TreeView) viewField.get(overlay);
-            return new Tracked(view.grid, view.groupId);
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
-            fail(e);
-            return null;
-        }
+    public void refreshTree() {
+        if (tracking()) API.refreshTree();
+    }
+
+    @Override
+    public boolean ordersTabs() {
+        return calls;
+    }
+
+    @Override
+    public List<Tab> recipeTabs() {
+        if (!calls) return List.of();
+        return API.getRecipeTabs().stream().map(tab -> new Tab(tab.id(), tab.title())).toList();
+    }
+
+    @Override
+    public void setRecipeTabs(List<String> first, Collection<String> hidden) {
+        if (calls) API.setRecipeTabs(first, hidden);
     }
 
     @Override
@@ -343,7 +434,7 @@ public final class Nei implements Viewer {
                 pullGroup = containerPullClass().getDeclaredMethod("pullGroup", int.class, boolean.class);
                 pullGroup.setAccessible(true);
             }
-            pullGroup.invoke(null, tracked.groupId, missing);
+            pullGroup.invoke(null, tracked.key.id(), missing);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             NeiKit.LOGGER.warn("Could not pull materials through NEI", e);
         }

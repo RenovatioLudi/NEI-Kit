@@ -3,7 +3,7 @@
 A quality of life mod ported from [ChromaPIE's NEI Kit](https://github.com/ChromaPIE/nei-kit) (version 1.3.3, for Minecraft 1.7.10) to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with its author or the GTNH team.
 
 ## Requirements
-The client needs NEI Rewrite. Without it, only hiding recipe tabs works.
+The client needs NEI Rewrite. Without it, only hiding recipe tabs works. Following a crafting tree needs a NEI Rewrite newer than 1.4.2.
 
 The server side is optional. Install the mod there as well to use the Preparation Area and to have machine markers count what is already in a machine's inputs. Fabric also needs Fabric API.
 
@@ -29,10 +29,10 @@ A storage area for materials, kept with your player, including through death. Op
 ## Commands and settings
 `/neikit` opens the settings and `/neikit help` lists the commands. Settings are saved in `config/neikit.properties`.
 
-To choose which machines are marked, look at one and use `/neikit handler assign <category>`, then `/neikit handler manual_assign true` to mark only assigned blocks. `recipetabs.hidden` hides recipe tabs by ID. The IDs are listed in `config/neikit-recipe-tabs.txt`.
+To choose which machines are marked, look at one and use `/neikit handler assign <category>`, then `/neikit handler manual_assign true` to mark only assigned blocks. `recipetabs.order` puts recipe tabs first and `recipetabs.hidden` hides them, by ID. The IDs are listed in `config/neikit-recipe-tabs.txt`.
 
 ## Not in this port
-AE2 terminal support and the GregTech multiblock features are left out. Recipe tabs can be hidden but not reordered. Parts of NEI's crafting tree and overlays do not know about the Preparation Area's contents yet.
+AE2 terminal support and the GregTech multiblock features are left out. NEI's autocrafting cannot use what is in the Preparation Area.
 
 ## Building
 `tools/build.sh all` builds every version and puts the jars in `dist/dev/`. `tools/build.sh 26.2` builds one.

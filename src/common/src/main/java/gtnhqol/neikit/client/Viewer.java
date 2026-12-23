@@ -1,6 +1,7 @@
 package gtnhqol.neikit.client;
 
 import gtnhqol.neikit.core.Recipe;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.KeyMapping;
@@ -28,6 +29,25 @@ public interface Viewer {
     }
 
     record Chain(List<Recipe> recipes, Map<String, Long> missing) {}
+
+    /** A line in a bookmark group's hotkey list. */
+    record Hint(String keys, String text) {}
+
+    /** A recipe tab, by the id the viewer orders and hides it under. */
+    record Tab(String id, String title) {}
+
+    /** What the viewer asks this mod. */
+    interface Hooks {
+        /** The pull key over a bookmark group. True when this mod has dealt with it. */
+        boolean pullKey(Screen screen, Selection group, boolean missingOnly);
+
+        List<Hint> groupHotkeys(Selection group);
+
+        /** Stored items that count as if they were in the inventory. */
+        List<ItemStack> availableItems();
+    }
+
+    void listen(Hooks hooks);
 
     /** Picks up a tree the player has open. Returns {@code previous} while nothing new is open. */
     Selection selected(Selection previous);
@@ -57,8 +77,17 @@ public interface Viewer {
     /** Blocks that run recipes of a category, as item stacks. Learned from the recipes seen in chains. */
     List<ItemStack> catalysts(String category);
 
-    /** The crafting-mode bookmark group under the mouse, or null. */
-    Selection hoveredGroup(double mouseX, double mouseY);
+    /** Redraws an open crafting tree after the stored items changed. */
+    void refreshTree();
+
+    /** False when {@link #setRecipeTabs} does nothing, so that tabs have to be hidden through JEI. */
+    boolean ordersTabs();
+
+    /** The tabs there are now; empty before recipes load. */
+    List<Tab> recipeTabs();
+
+    /** These tabs come first, and those are left out. */
+    void setRecipeTabs(List<String> first, Collection<String> hidden);
 
     /** The group of the crafting tree open over this screen, or null. */
     Selection tree(Screen screen);

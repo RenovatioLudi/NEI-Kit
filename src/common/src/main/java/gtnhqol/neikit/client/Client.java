@@ -13,6 +13,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 //#if >1.21.1
@@ -26,11 +27,46 @@ public final class Client {
     private static Tracker tracker;
     private static Tabs tabs;
     private static boolean openConfig;
+    private static boolean listening;
     //#if <=1.21.1
     private static final Matrix4f viewProjection = new Matrix4f();
     private static Vec3 camera;
     private static float partial;
     //#endif
+
+    private static final Viewer.Hooks HOOKS = new Viewer.Hooks() {
+        @Override
+        public boolean pullKey(Screen screen, Viewer.Selection group, boolean missingOnly) {
+            Minecraft mc = Minecraft.getInstance();
+            //#if <=1.21.1
+            boolean control = Screen.hasControlDown();
+            boolean alt = Screen.hasAltDown();
+            //#else
+            boolean control = mc.hasControlDown();
+            boolean alt = mc.hasAltDown();
+            //#endif
+            // NEI's "missing only" is Shift held.
+            if (!control || missingOnly || alt || screen.getFocused() instanceof EditBox) return false;
+            return tracker.pullHovered(mc, screen, group);
+        }
+
+        @Override
+        public List<Viewer.Hint> groupHotkeys(Viewer.Selection group) {
+            Screen screen = Compat.screen(Minecraft.getInstance());
+            KeyMapping key = tracker.viewer.pullKey();
+            if (key == null || key.isUnbound() || screen == null || !group.crafting()
+                    || !tracker.viewer.canPull(screen)) {
+                return List.of();
+            }
+            return List.of(new Viewer.Hint("Ctrl + " + key.getTranslatedKeyMessage().getString(),
+                    I18n.get("neikit.bookmark.pull_craftable")));
+        }
+
+        @Override
+        public List<ItemStack> availableItems() {
+            return tracker.stored.carried();
+        }
+    };
 
     private Client() {
     }
@@ -49,7 +85,7 @@ public final class Client {
             NeiKit.LOGGER.info("NEI Rewrite is not installed; only recipe tab hiding works");
         }
         tracker = new Tracker(viewer, new Assignments(configDir.resolve("neikit-assignments.json")));
-        tabs = new Tabs(configDir.resolve("neikit-recipe-tabs.txt"));
+        tabs = new Tabs(configDir.resolve("neikit-recipe-tabs.txt"), viewer);
         Packets.onProbeReply = reply -> tracker.markers.reply(reply);
         tracker.applyConfig();
     }
@@ -95,6 +131,11 @@ public final class Client {
     }
 
     public static void tick(Minecraft mc) {
+        // Not in init: NEI looks for the open screen as soon as a listener is added, and there is no game yet then.
+        if (!listening && tracker.viewer != null) {
+            listening = true;
+            tracker.viewer.listen(HOOKS);
+        }
         if (openConfig && Compat.screen(mc) == null) {
             openConfig = false;
             Compat.setScreen(mc, new ConfigScreen(null));
@@ -167,8 +208,8 @@ public final class Client {
     }
 
     /**
-     * NEI's pull key: with Ctrl over a crafting group, or with a crafting tree open, which NEI itself leaves alone.
-     * Returns true when the press is used up.
+     * NEI's pull key with a crafting tree open, which NEI itself leaves alone. Over a group NEI asks {@link #HOOKS}
+     * instead. Returns true when the press is used up.
      */
     //#if <=1.21.1
     public static boolean keyPressed(Screen screen, int key, int scancode) {
@@ -189,14 +230,6 @@ public final class Client {
         Viewer viewer = tracker.viewer;
         // Ctrl+V is also paste, so a text field comes first.
         if (viewer.typing() || screen.getFocused() instanceof EditBox) return false;
-        //#if <=26.3
-        double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
-        double y = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
-        //#else
-        double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
-        double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
-        //#endif
-        if (control && !shift && tracker.startPull(mc, screen, x, y)) return true;
         Viewer.Selection tree = viewer.tree(screen);
         if (tree == null) return false;
         if (control && !shift) return tracker.take(mc, screen, tree);

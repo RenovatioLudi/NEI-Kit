@@ -141,6 +141,8 @@ public final class PrepClient implements Stored {
         available = update.enabled();
         capacity = update.capacity();
         revision++;
+        Viewer viewer = Client.viewer();
+        if (viewer != null) viewer.refreshTree();
     }
 
     private void notice(PrepPackets.Notice notice) {
@@ -225,7 +227,12 @@ public final class PrepClient implements Stored {
             Map<String, Long> next = new HashMap<>();
             if (available) {
                 for (ItemStack stack : stacks) {
-                    if (!stack.isEmpty()) next.merge(viewer.id(stack), (long) stack.getCount(), Long::sum);
+                    if (stack.isEmpty()) continue;
+                    next.merge(viewer.id(stack), (long) stack.getCount(), Long::sum);
+                    NeiKit.Contents contents = NeiKit.contentsOf.apply(stack.copyWithCount(1));
+                    if (contents != null && contents.amount() > 0) {
+                        next.merge(viewer.fluidId(contents.fluid()), contents.amount() * stack.getCount(), Long::sum);
+                    }
                 }
             }
             counts = next;
@@ -236,6 +243,13 @@ public final class PrepClient implements Stored {
     @Override
     public List<ItemStack> area(Screen screen) {
         if (!(screen instanceof PrepScreen)) return null;
+        return Arrays.stream(stacks).filter(stack -> !stack.isEmpty()).toList();
+    }
+
+    @Override
+    public List<ItemStack> carried() {
+        // Also in the area's screen: NEI counts its menu slots there, and the stored items are not menu slots.
+        if (!available) return List.of();
         return Arrays.stream(stacks).filter(stack -> !stack.isEmpty()).toList();
     }
 

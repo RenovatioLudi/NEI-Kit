@@ -199,12 +199,22 @@ final class Tracker {
         for (Slot slot : player.inventoryMenu.slots) {
             if (slot instanceof ResultSlot) continue;
             add(held, slot.getItem());
+            addFluid(held, slot.getItem());
         }
         return held;
     }
 
     private void add(Map<String, Long> into, ItemStack stack) {
         if (!stack.isEmpty()) into.merge(viewer.id(stack), (long) stack.getCount(), Long::sum);
+    }
+
+    /** NEI's chain math counts a filled container as its fluid too, so the plan's stock does. */
+    private void addFluid(Map<String, Long> into, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        NeiKit.Contents contents = NeiKit.contentsOf.apply(stack.copyWithCount(1));
+        if (contents != null && contents.amount() > 0) {
+            into.merge(viewer.fluidId(contents.fluid()), contents.amount() * stack.getCount(), Long::sum);
+        }
     }
 
     private void showShareNotice(Minecraft mc) {
@@ -226,15 +236,8 @@ final class Tracker {
      * The pull key with Ctrl over a crafting group in the bookmarks: take only what the container can supply for whole
      * crafts. Returns true when the key press is used up.
      */
-    boolean startPull(Minecraft mc, Screen screen, double mouseX, double mouseY) {
-        if (viewer == null || mc.player == null || !(screen instanceof AbstractContainerScreen<?>)
-                || !viewer.canPull(screen)) {
-            return false;
-        }
-        Viewer.Selection group = viewer.hoveredGroup(mouseX, mouseY);
-        if (group == null) return false;
-        pull(mc, screen, group);
-        return true;
+    boolean pullHovered(Minecraft mc, Screen screen, Viewer.Selection group) {
+        return screen instanceof AbstractContainerScreen<?> && take(mc, screen, group);
     }
 
     /** The area's "Take" button: the same pull, for the tracked tree. */
@@ -300,7 +303,10 @@ final class Tracker {
                 sourceStacks.add(slot.getItem());
             }
             // What is already prepared needn't be fetched again.
-            stored.counts(viewer).forEach((id, amount) -> held.merge(id, amount, Long::sum));
+            stored.counts(viewer).forEach((id, amount) -> {
+                // Containers are weighed as tanks below.
+                if (!viewer.isFluid(id)) held.merge(id, amount, Long::sum);
+            });
         }
         List<CraftablePull.Tank> tanks = new ArrayList<>();
         tanks(tanks, heldStacks, true);
