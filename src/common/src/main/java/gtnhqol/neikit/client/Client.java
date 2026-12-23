@@ -76,12 +76,12 @@ public final class Client {
         openConfig = true;
     }
 
-    /** Recipe categories for command completion: the plan's, the hidden ones, and any tab with a machine block. */
     /** The viewer's recipe tabs' own machine lists, which NEI's lookup by name leaves out. */
     public static List<ItemStack> tabMachines(String title) {
         return tabs == null ? List.of() : tabs.machines(title);
     }
 
+    /** Recipe categories for command completion: the plan's, the hidden ones, and any tab with a machine block. */
     static Set<String> knownCategories() {
         Set<String> categories = new LinkedHashSet<>();
         Plan plan = tracker.plan();

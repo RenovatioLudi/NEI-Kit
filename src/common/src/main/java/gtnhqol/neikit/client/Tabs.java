@@ -52,12 +52,12 @@ public final class Tabs {
                 .map(Category::title).toList();
     }
 
-    /** The machines on the tab with this name, or on the crafting tab for NEI's two names for its recipes. */
+    /** The machines on the tabs with this name, or on the crafting tab for NEI's two names for its recipes. */
     List<ItemStack> machines(String title) {
         boolean crafting = title.equals("Shaped Crafting") || title.equals("Shapeless Crafting");
         return categories.stream()
                 .filter(category -> category.title().equals(title) || crafting && category.id().equals("minecraft:crafting"))
-                .findFirst().map(Category::machines).orElse(List.of());
+                .flatMap(category -> category.machines().stream()).toList();
     }
 
     /** Hides what the config lists and brings back what it no longer does. Other mods' hidden tabs are left alone. */

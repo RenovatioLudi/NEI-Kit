@@ -117,12 +117,22 @@ public final class PrepMenu extends AbstractContainerMenu {
         //#endif
     }
 
-    // As with a vanilla crafting table, the menu outlives death until the player entity is removed, which is when
-    // the grid and the cursor are dropped. Closing it at once would put them into the dead player's inventory, and
-    // respawning throws that away. Requests from a dead player are refused in Preparation.
+    // The menu stays open after death until the player entity is removed, and the grid and the cursor are dropped
+    // then. From 26.1.2, closing it at death puts them into the dead player's inventory, which respawning throws away.
     @Override
     public boolean stillValid(Player who) {
         return true;
+    }
+
+    // A click already on its way when the player dies would move items into that inventory. Preparation refuses the
+    // mod's own requests from a dead player.
+    @Override
+    //#if >=26.1.2
+    public void clicked(int slot, int button, net.minecraft.world.inventory.ContainerInput input, Player who) {
+    //#else
+    public void clicked(int slot, int button, net.minecraft.world.inventory.ClickType input, Player who) {
+    //#endif
+        if (who.isAlive()) super.clicked(slot, button, input, who);
     }
 
     @Override
