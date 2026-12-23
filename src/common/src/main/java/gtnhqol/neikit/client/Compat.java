@@ -1,0 +1,55 @@
+package gtnhqol.neikit.client;
+
+import java.net.URI;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+
+/** Client calls that moved between Minecraft versions. */
+final class Compat {
+
+    private Compat() {
+    }
+
+    static Screen screen(Minecraft mc) {
+        //#if <=26.1.2
+        return mc.screen;
+        //#else
+        return mc.gui.screen();
+        //#endif
+    }
+
+    static void setScreen(Minecraft mc, Screen screen) {
+        //#if <=26.1.2
+        mc.setScreen(screen);
+        //#else
+        mc.gui.setScreen(screen);
+        //#endif
+    }
+
+    static boolean guiHidden(Minecraft mc) {
+        //#if <=26.1.2
+        return mc.options.hideGui;
+        //#else
+        return mc.gui.hud.isHidden();
+        //#endif
+    }
+
+    static void chat(Minecraft mc, Component message) {
+        if (mc.player == null) return;
+        //#if <=1.21.1
+        mc.player.displayClientMessage(message, false);
+        //#else
+        mc.player.sendSystemMessage(message);
+        //#endif
+    }
+
+    static ClickEvent openUrl(String url) {
+        //#if <=1.21.1
+        return new ClickEvent(ClickEvent.Action.OPEN_URL, url);
+        //#else
+        return new ClickEvent.OpenUrl(URI.create(url));
+        //#endif
+    }
+}
