@@ -26,6 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
@@ -187,7 +188,8 @@ final class Markers {
         BlockPos center = player.blockPosition();
         for (int x = (center.getX() - reach) >> 4; x <= (center.getX() + reach) >> 4; x++) {
             for (int z = (center.getZ() - reach) >> 4; z <= (center.getZ() + reach) >> 4; z++) {
-                if (!(level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) instanceof LevelChunk chunk)) continue;
+                ChunkAccess loaded = level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+                if (!(loaded instanceof LevelChunk chunk)) continue;
                 chunk.getBlockEntities().forEach((pos, entity) -> {
                     if (entity.isRemoved() || !inReach(player, pos)) return;
                     Candidate candidate = candidate(pos.immutable(), entity.getBlockState(), entity);

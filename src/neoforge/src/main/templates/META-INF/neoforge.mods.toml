@@ -10,7 +10,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 description='''
-A client-side quality of life mod ported from GT New Horizons, made by ${mod_authors}. Not affiliated with the GTNH team.
+Crafting tracker, machine markers and craftable material pull for NEI Rewrite, ported from ChromaPIE's NEI Kit for 1.7.10, by ${mod_authors}. Optional on the server.
 '''
 
 [[dependencies.${mod_id}]]

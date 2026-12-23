@@ -1,51 +1,79 @@
 package gtnhqol.neikit.neoforge;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.neikit.NeiKit;
-import net.minecraft.client.KeyMapping;
-//#if >=26.1.2
-import net.minecraft.resources.Identifier;
-//#endif
+import gtnhqol.neikit.Packets;
+import gtnhqol.neikit.client.Client;
+import gtnhqol.neikit.client.Commands;
+import gtnhqol.neikit.client.Gfx;
+import net.minecraft.client.Minecraft;
+import net.minecraft.commands.CommandSourceStack;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
+//#if <=1.21.1
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+//#else
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+//#endif
 
-/** The NeoForge entry point: a client-only mod (it does nothing on a dedicated server). */
+/** The client part: the HUD layer, the pull key, /neikit and the mod list's config button. */
 @Mod(value = NeiKit.MODID, dist = Dist.CLIENT)
 public final class NeoForgeClient {
 
-    //#if <=1.21.1
-    private static final String CATEGORY = NeiKit.CATEGORY;
-    //#else
-    private static final KeyMapping.Category CATEGORY =
-            new KeyMapping.Category(Identifier.fromNamespaceAndPath(NeiKit.MODID, "main"));
-    //#endif
+    public NeoForgeClient(IEventBus modBus, ModContainer container) {
+        Client.init(FMLPaths.CONFIGDIR.get(), ModList.get().isLoaded("notenoughitems"));
 
-    public NeoForgeClient(IEventBus modBus) {
-        //#if <=26.2
-        NeiKit.hello = new KeyMapping(NeiKit.KEY_HELLO, KeyConflictContext.IN_GAME,
-                InputConstants.Type.KEYSYM, InputConstants.KEY_H, CATEGORY);
+        //#if <=1.21.1
+        NeiKit.toServer = PacketDistributor::sendToServer;
+        NeiKit.serverHasMod = () -> Minecraft.getInstance().getConnection() != null
+                && Minecraft.getInstance().getConnection().hasChannel(Packets.PROBE_REQUEST.type.id());
         //#else
-        NeiKit.hello = new KeyMapping(NeiKit.KEY_HELLO, KeyConflictContext.IN_GAME,
-                InputConstants.Type.KEYBOARD, InputConstants.KEY_H, CATEGORY);
+        NeiKit.toServer = ClientPacketDistributor::sendToServer;
+        NeiKit.serverHasMod = () -> Minecraft.getInstance().getConnection() != null
+                && Minecraft.getInstance().getConnection().hasChannel(Packets.PROBE_REQUEST.type);
+        //#endif
+
+        // Over the rest of the HUD, as the original draws after the whole frame.
+        //#if <=26.3
+        modBus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(NeiKit.id("hud"),
+                (graphics, delta) -> Client.render(new Gfx(graphics))));
+        //#else
+        modBus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(NeiKit.id("hud"),
+                graphics -> Client.render(new Gfx(graphics))));
         //#endif
 
         //#if <=1.21.1
-        modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(NeiKit.hello));
-        //#else
-        modBus.addListener((RegisterKeyMappingsEvent e) -> {
-            e.registerCategory(CATEGORY);
-            e.register(NeiKit.hello);
+        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+                Client.world(event.getProjectionMatrix(), event.getModelViewMatrix(), event.getCamera().getPosition(),
+                        event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            }
         });
         //#endif
-        modBus.addListener((FMLClientSetupEvent e) -> e.enqueueWork(() ->
-                NeiKit.onClientStarted(ModList.get().isLoaded("notenoughitems"))));
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> NeiKit.onClientTick());
+
+        // Before NEI's own key handler, which would otherwise take the pull key first.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ScreenEvent.KeyPressed.Pre event) -> {
+            //#if <=1.21.1
+            if (Client.keyPressed(event.getScreen(), event.getKeyCode(), event.getScanCode())) event.setCanceled(true);
+            //#else
+            if (Client.keyPressed(event.getScreen(), event.getKeyEvent())) event.setCanceled(true);
+            //#endif
+        });
+
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> Client.tick(Minecraft.getInstance()));
+        NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent event) -> event.getDispatcher().register(
+                Commands.<CommandSourceStack>tree((source, text) -> source.sendSuccess(() -> text, false))));
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> Client.configScreen(parent));
     }
 }

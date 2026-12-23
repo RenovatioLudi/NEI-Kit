@@ -1,0 +1,40 @@
+package gtnhqol.neikit.neoforge;
+
+import gtnhqol.neikit.NeiKit;
+import gtnhqol.neikit.Packets;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+/** Both sides: the machine reading packets and the loader's item and fluid capabilities. */
+@Mod(NeiKit.MODID)
+public final class NeoForgeMod {
+
+    public NeoForgeMod(IEventBus modBus) {
+        NeiKit.storage = new NeoForgeStorage();
+        NeiKit.contentsOf = NeoForgeStorage::contentsOf;
+        NeiKit.toPlayer = (player, payload) -> {
+            //#if >=26.1.2
+            if (player.connection.hasChannel(payload.type())) PacketDistributor.sendToPlayer(player, payload);
+            //#else
+            if (player.connection.hasChannel(payload.type().id())) PacketDistributor.sendToPlayer(player, payload);
+            //#endif
+        };
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> {
+            PayloadRegistrar registrar = event.registrar("1").optional();
+            for (Packets.Kind<?> kind : Packets.all()) register(registrar, kind);
+        });
+    }
+
+    private static <T extends Packets.Payload> void register(PayloadRegistrar registrar, Packets.Kind<T> kind) {
+        if (kind.toServer) {
+            registrar.playToServer(kind.type, kind.codec,
+                    (packet, context) -> kind.handler.accept(packet, (ServerPlayer) context.player()));
+        } else {
+            registrar.playToClient(kind.type, kind.codec, (packet, context) -> kind.handler.accept(packet, null));
+        }
+    }
+}

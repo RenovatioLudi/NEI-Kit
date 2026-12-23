@@ -68,6 +68,12 @@ dependencies {
     //#endif
 }
 
+// src/main/java/com/terraformersmc holds the two Mod Menu interfaces ModMenuEntry implements. Mod Menu brings the real
+// ones, so they stay out of the jar.
+tasks.named('jar') {
+    exclude 'com/terraformersmc/**'
+}
+
 // Test driver (src/smoketest): its own jar for test copies of Prism instances, never part of the published jar.
 // ./gradlew :fabric:smoketestJar (26.x, not obfuscated) or :fabric:remapSmoketestJar (1.20.1, 1.21.1)
 //   -> fabric/build/libs/neikit-smoketest-fabric-<mc>-<version>.jar
