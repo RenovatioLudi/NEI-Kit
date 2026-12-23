@@ -1,14 +1,40 @@
 # NEI Kit
 
-A client-side quality of life mod ported from GT New Horizons for Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2,
-26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with the GTNH team.
+A quality of life mod ported from [ChromaPIE's NEI Kit](https://github.com/ChromaPIE/nei-kit) (version 1.3.3, for Minecraft 1.7.10) to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with its author or the GTNH team.
 
-## Guide
-Press H in game (Controls > NEI Kit to change it). The mod writes a line to the log. That's all it does for now.
+## Requirements
+The client needs NEI Rewrite. Without it, only hiding recipe tabs works.
 
-If NEI Rewrite is installed, the mod uses it. It runs fine without it.
+The server side is optional. Install the mod there as well to use the Preparation Area and to have machine markers count what is already in a machine's inputs. Fabric also needs Fabric API.
+
+## Following a crafting tree
+Open the crafting tree of an NEI bookmark group and turn on the inventory snapshot. The HUD then lists the remaining steps in order:
+
+- Red: a base material you still have to gather.
+- Green: you can craft this now.
+- Yellow: materials are missing.
+- Purple: ready, using materials from the Preparation Area.
+- Blue: the remaining steps can all be done at a crafting table with what you have.
+
+Markers in the world point at nearby machines that can run each step.
+
+If you turn on "Share crafting plan" in the settings, the mod also serves the plan as a web page for a phone or another computer on your local network, and prints the address in chat when you join a world.
+
+## Pulling materials
+In a container NEI can pull from, point at a bookmarked crafting chain and press Ctrl+V (Ctrl with NEI's pull key) to take only the materials for the steps you can craft now.
+
+## Preparation Area
+A storage area for materials, kept with your player, including through death. Open it with the chest button in the bottom left of a container screen. Put plain chests in its chest slot to give it room: 27 slots per chest, up to 32 chests. Materials pulled from a chest or shulker box go there first; Ctrl-click the button to send them to your inventory first, or only there. You can craft in it with the stored items.
+
+## Commands and settings
+`/neikit` opens the settings and `/neikit help` lists the commands. Settings are saved in `config/neikit.properties`.
+
+To choose which machines are marked, look at one and use `/neikit handler assign <category>`, then `/neikit handler manual_assign true` to mark only assigned blocks. `recipetabs.hidden` hides recipe tabs by ID. The IDs are listed in `config/neikit-recipe-tabs.txt`.
+
+## Not in this port
+AE2 terminal support and the GregTech multiblock features are left out. Recipe tabs can be hidden but not reordered. Parts of NEI's crafting tree and overlays do not know about the Preparation Area's contents yet.
 
 ## Building
-`tools/build.sh all` builds every version. The jars to test land in `dist/dev/`. `tools/build.sh 26.2` builds one.
+`tools/build.sh all` builds every version and puts the jars in `dist/dev/`. `tools/build.sh 26.2` builds one.
 
-License: MIT.
+License: MIT, like the original.
