@@ -55,6 +55,8 @@ public final class Settings {
     public List<String> tabOrder = new ArrayList<>();
     public List<String> tabHidden = new ArrayList<>();
     public PullPriority pullPriority = PullPriority.PREPARATION_FIRST;
+    /** Server side: whether players may use the Preparation Area. */
+    public boolean preparationEnabled = true;
 
     private final Path file;
 
@@ -94,6 +96,7 @@ public final class Settings {
         hiddenCategories = new LinkedHashSet<>(list(values, "machines.hiddenCategories", List.of("Shaped Crafting", "Shapeless Crafting")));
         tabOrder = list(values, "recipetabs.order", List.of());
         tabHidden = list(values, "recipetabs.hidden", List.of());
+        preparationEnabled = bool(values, "preparation.enabled", true);
         pullPriority = choice(values, "preparation.pullPriority", PullPriority.PREPARATION_FIRST);
     }
 
@@ -115,6 +118,7 @@ public final class Settings {
         values.put("machines.hiddenCategories", String.join(",", hiddenCategories));
         values.put("recipetabs.order", String.join(",", tabOrder));
         values.put("recipetabs.hidden", String.join(",", tabHidden));
+        values.put("preparation.enabled", preparationEnabled);
         values.put("preparation.pullPriority", pullPriority);
         Files.createDirectories(file.toAbsolutePath().getParent());
         try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {

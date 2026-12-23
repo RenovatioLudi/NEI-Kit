@@ -7,12 +7,12 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 
 /** Client calls that moved between Minecraft versions. */
-final class Compat {
+public final class Compat {
 
     private Compat() {
     }
 
-    static Screen screen(Minecraft mc) {
+    public static Screen screen(Minecraft mc) {
         //#if <=26.1.2
         return mc.screen;
         //#else
@@ -20,7 +20,7 @@ final class Compat {
         //#endif
     }
 
-    static void setScreen(Minecraft mc, Screen screen) {
+    public static void setScreen(Minecraft mc, Screen screen) {
         //#if <=26.1.2
         mc.setScreen(screen);
         //#else
@@ -28,7 +28,7 @@ final class Compat {
         //#endif
     }
 
-    static boolean guiHidden(Minecraft mc) {
+    public static boolean guiHidden(Minecraft mc) {
         //#if <=26.1.2
         return mc.options.hideGui;
         //#else
@@ -36,7 +36,7 @@ final class Compat {
         //#endif
     }
 
-    static void chat(Minecraft mc, Component message) {
+    public static void chat(Minecraft mc, Component message) {
         if (mc.player == null) return;
         //#if <=1.21.1
         mc.player.displayClientMessage(message, false);

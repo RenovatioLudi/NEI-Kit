@@ -65,7 +65,8 @@ public final class Packets {
         public final CustomPacketPayload.Type<T> type;
         public final StreamCodec<RegistryFriendlyByteBuf, T> codec;
 
-        Kind(String name, boolean toServer, Function<RegistryFriendlyByteBuf, T> reader, BiConsumer<T, ServerPlayer> handler) {
+        public Kind(String name, boolean toServer, Function<RegistryFriendlyByteBuf, T> reader,
+                BiConsumer<T, ServerPlayer> handler) {
             this.id = NeiKit.id(name);
             this.toServer = toServer;
             this.handler = handler;
@@ -75,7 +76,8 @@ public final class Packets {
         //#else
         public final Function<FriendlyByteBuf, T> reader;
 
-        Kind(String name, boolean toServer, Function<FriendlyByteBuf, T> reader, BiConsumer<T, ServerPlayer> handler) {
+        public Kind(String name, boolean toServer, Function<FriendlyByteBuf, T> reader,
+                BiConsumer<T, ServerPlayer> handler) {
             this.id = NeiKit.id(name);
             this.toServer = toServer;
             this.handler = handler;
@@ -93,7 +95,9 @@ public final class Packets {
             new Kind<>("probe_reply", false, ProbeReply::read, (reply, player) -> onProbeReply.accept(reply));
 
     public static List<Kind<?>> all() {
-        return List.of(PROBE_REQUEST, PROBE_REPLY);
+        List<Kind<?>> kinds = new ArrayList<>(List.of(PROBE_REQUEST, PROBE_REPLY));
+        kinds.addAll(gtnhqol.neikit.preparation.PrepPackets.all());
+        return kinds;
     }
 
     /** The client asks what is inside up to 12 machines. */

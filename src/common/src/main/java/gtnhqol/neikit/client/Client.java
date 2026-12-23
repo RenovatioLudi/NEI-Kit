@@ -131,22 +131,40 @@ public final class Client {
         //#endif
     }
 
+    public static void stored(Stored stored) {
+        tracker.stored = stored;
+    }
+
+    /** Null without NEI Rewrite. */
+    public static Viewer viewer() {
+        return tracker.viewer;
+    }
+
+    /** The tracked bookmark group, or null. */
+    public static Viewer.Selection selection() {
+        return tracker.selection();
+    }
+
+    public static void takeTracked(Screen screen) {
+        tracker.takeTracked(Minecraft.getInstance(), screen);
+    }
+
     /** NEI's pull key with Ctrl over a crafting group. Returns true when the press is used up. */
     //#if <=1.21.1
     public static boolean keyPressed(Screen screen, int key, int scancode) {
-        if (!Screen.hasControlDown() || Screen.hasShiftDown() || Screen.hasAltDown()) return false;
+        if (Screen.hasShiftDown() || Screen.hasAltDown()) return false;
         KeyMapping pull = tracker.viewer == null ? null : tracker.viewer.pullKey();
-        return pull != null && pull.matches(key, scancode) && pull(screen);
+        return pull != null && pull.matches(key, scancode) && pull(screen, Screen.hasControlDown());
     }
     //#else
     public static boolean keyPressed(Screen screen, KeyEvent event) {
-        if (!event.hasControlDown() || event.hasShiftDown() || event.hasAltDown()) return false;
+        if (event.hasShiftDown() || event.hasAltDown()) return false;
         KeyMapping pull = tracker.viewer == null ? null : tracker.viewer.pullKey();
-        return pull != null && pull.matches(event) && pull(screen);
+        return pull != null && pull.matches(event) && pull(screen, event.hasControlDown());
     }
     //#endif
 
-    private static boolean pull(Screen screen) {
+    private static boolean pull(Screen screen, boolean control) {
         Minecraft mc = Minecraft.getInstance();
         //#if <=26.3
         double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
@@ -155,6 +173,6 @@ public final class Client {
         double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
         double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
         //#endif
-        return tracker.startPull(mc, screen, x, y);
+        return control ? tracker.startPull(mc, screen, x, y) : tracker.stored.pullKey(screen, x, y);
     }
 }

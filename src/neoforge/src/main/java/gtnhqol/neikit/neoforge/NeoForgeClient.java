@@ -5,6 +5,7 @@ import gtnhqol.neikit.Packets;
 import gtnhqol.neikit.client.Client;
 import gtnhqol.neikit.client.Commands;
 import gtnhqol.neikit.client.Gfx;
+import gtnhqol.neikit.preparation.client.PrepClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.neoforged.api.distmarker.Dist;
@@ -71,7 +72,14 @@ public final class NeoForgeClient {
             //#endif
         });
 
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> Client.tick(Minecraft.getInstance()));
+        PrepClient.init(ModList.get().isLoaded("notenoughitems"));
+        NeoForge.EVENT_BUS.addListener((ScreenEvent.Init.Post event) ->
+                PrepClient.screenInit(event.getScreen(), event::addListener));
+
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
+            Client.tick(Minecraft.getInstance());
+            PrepClient.tick(Minecraft.getInstance());
+        });
         NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent event) -> event.getDispatcher().register(
                 Commands.<CommandSourceStack>tree((source, text) -> source.sendSuccess(() -> text, false))));
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> Client.configScreen(parent));

@@ -41,6 +41,9 @@ final class Tracker {
     private Viewer.Selection selection;
     private Plan plan = Plan.NO_TREE;
     private Map<String, Long> stock;
+    private Map<String, Long> staged = Map.of();
+    /** Set by the Preparation Area. */
+    Stored stored = Stored.NONE;
     private Object version;
     private Object completeVersion;
     private String language = "";
@@ -151,8 +154,10 @@ final class Tracker {
             return;
         }
         Map<String, Long> current = inventory(player);
-        boolean changed = !current.equals(stock);
+        Map<String, Long> prepared = stored.counts(viewer);
+        boolean changed = !current.equals(stock) || !prepared.equals(staged);
         stock = current;
+        staged = prepared;
         if (!scheduled && !changed) return;
         Object now = selection.version();
         // A finished plan stays finished until the tree is edited or opened again, whatever happens to the inventory.
@@ -176,10 +181,12 @@ final class Tracker {
     }
 
     private Plan calculate(Map<String, Long> current) {
-        Viewer.Chain chain = selection.chain(current);
+        Map<String, Long> all = new HashMap<>(current);
+        staged.forEach((id, amount) -> all.merge(id, amount, Long::sum));
+        Viewer.Chain chain = selection.chain(all);
         if (chain == null) return Plan.EMPTY;
         try {
-            return PlanBuilder.build(chain.recipes(), chain.missing(), current, Map.of(),
+            return PlanBuilder.build(chain.recipes(), chain.missing(), current, staged,
                     id -> viewer.stack(id).getHoverName().getString(), viewer::isFluid);
         } catch (ArithmeticException e) {
             return Plan.EMPTY;
@@ -226,9 +233,27 @@ final class Tracker {
         }
         Viewer.Selection group = viewer.hoveredGroup(mouseX, mouseY);
         if (group == null) return false;
+        pull(mc, screen, group);
+        return true;
+    }
+
+    /** The area's "Take" button: the same pull, for the tracked tree. */
+    void takeTracked(Minecraft mc, Screen screen) {
+        if (viewer == null || mc.player == null || selection == null || !selection.alive() || !selection.crafting()
+                || !viewer.canPull(screen)) {
+            return;
+        }
+        pull(mc, screen, selection);
+    }
+
+    Viewer.Selection selection() {
+        return selection;
+    }
+
+    private void pull(Minecraft mc, Screen screen, Viewer.Selection group) {
         // Without stock, NEI's craft counts are the bookmarked ones.
         Viewer.Chain chain = group.chain(Map.of());
-        if (chain == null) return true;
+        if (chain == null) return;
         Set<String> fluids = new LinkedHashSet<>();
         for (Recipe recipe : chain.recipes()) {
             if (recipe.inputs().stream().anyMatch(input -> input.options().stream().anyMatch(viewer::isFluid))) {
@@ -239,7 +264,6 @@ final class Tracker {
         // Machine tanks are asked first, so fluid already in a machine isn't fetched again.
         if (fluids.isEmpty() || !NeiKit.serverHasMod.getAsBoolean()) run(mc, next);
         else pull = next;
-        return true;
     }
 
     private void run(Minecraft mc, Pull request) {
@@ -252,14 +276,26 @@ final class Tracker {
             add(held, stack);
             heldStacks.add(stack);
         }
+        Map<String, Long> carried = new HashMap<>(held);
         Map<String, Long> source = new HashMap<>();
         List<ItemStack> sourceStacks = new ArrayList<>();
-        for (Slot slot : screen.getMenu().slots) {
-            if (slot.container == player.getInventory() || slot instanceof ResultSlot || !slot.mayPickup(player)) {
-                continue;
+        List<ItemStack> area = stored.area(screen);
+        if (area != null) {
+            // Inside the area the pull takes from storage into the inventory.
+            for (ItemStack stack : area) {
+                add(source, stack);
+                sourceStacks.add(stack);
             }
-            add(source, slot.getItem());
-            sourceStacks.add(slot.getItem());
+        } else {
+            for (Slot slot : screen.getMenu().slots) {
+                if (slot.container == player.getInventory() || slot instanceof ResultSlot || !slot.mayPickup(player)) {
+                    continue;
+                }
+                add(source, slot.getItem());
+                sourceStacks.add(slot.getItem());
+            }
+            // What is already prepared needn't be fetched again.
+            stored.counts(viewer).forEach((id, amount) -> held.merge(id, amount, Long::sum));
         }
         List<CraftablePull.Tank> tanks = new ArrayList<>();
         tanks(tanks, heldStacks, true);
@@ -269,7 +305,7 @@ final class Tracker {
         if (materials.isEmpty()) return;
         // NEI's pull tops the player up to a total, so what is already carried is added on.
         Map<String, Long> totals = new HashMap<>();
-        materials.forEach((id, amount) -> totals.put(id, amount + held.getOrDefault(id, 0L)));
+        materials.forEach((id, amount) -> totals.put(id, amount + carried.getOrDefault(id, 0L)));
         viewer.pull(totals);
     }
 

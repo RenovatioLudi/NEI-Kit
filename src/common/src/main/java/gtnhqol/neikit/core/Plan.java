@@ -49,14 +49,22 @@ public final class Plan {
         /** Recipe category, null for gather steps. */
         public final transient String category;
         public final transient List<Demand> demands;
+        /** The recipe's key, null for gather steps. */
+        public final transient String recipe;
 
         public Step(Status status, long crafts, String category, String handler, List<Product> items, List<Demand> demands) {
+            this(status, crafts, category, handler, items, demands, null);
+        }
+
+        public Step(Status status, long crafts, String category, String handler, List<Product> items, List<Demand> demands,
+                String recipe) {
             this.status = status;
             this.crafts = crafts;
             this.category = category;
             this.handler = handler;
             this.items = List.copyOf(items);
             this.demands = List.copyOf(demands);
+            this.recipe = recipe;
         }
     }
 

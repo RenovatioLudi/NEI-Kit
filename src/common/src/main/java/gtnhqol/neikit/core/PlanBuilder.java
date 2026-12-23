@@ -82,7 +82,7 @@ public final class PlanBuilder {
             }
             Plan.Status status = waiting ? Plan.Status.WAITING : usesStaged ? Plan.Status.STAGED : Plan.Status.READY;
             crafts.put(recipe.key(),
-                    new Plan.Step(status, recipe.runs(), recipe.category(), recipe.title(), products, demands));
+                    new Plan.Step(status, recipe.runs(), recipe.category(), recipe.title(), products, demands, recipe.key()));
             workbench &= recipe.workbench();
         }
         List<Plan.Step> blocked = order(steps, crafts, dependencies);

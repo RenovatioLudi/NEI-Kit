@@ -43,6 +43,15 @@ public final class Gfx {
         //#endif
     }
 
+    /** Styled text with a shadow. */
+    public void text(net.minecraft.network.chat.Component text, int x, int y) {
+        //#if <=1.21.1
+        graphics.drawString(font(), text, x, y, 0xFFFFFFFF);
+        //#else
+        graphics.text(font(), text, x, y, 0xFFFFFFFF);
+        //#endif
+    }
+
     /** An item with its durability bar, and {@code count} in the corner when it is not empty. */
     public void item(ItemStack stack, int x, int y, String count) {
         //#if <=1.21.1
@@ -51,6 +60,35 @@ public final class Gfx {
         //#else
         graphics.item(stack, x, y);
         graphics.itemDecorations(font(), stack, x, y, count);
+        //#endif
+    }
+
+    /** An item with its durability bar and, above one, its count. */
+    public void stack(ItemStack stack, int x, int y) {
+        //#if <=1.21.1
+        graphics.renderItem(stack, x, y);
+        graphics.renderItemDecorations(font(), stack, x, y);
+        //#else
+        graphics.item(stack, x, y);
+        graphics.itemDecorations(font(), stack, x, y);
+        //#endif
+    }
+
+    /** Puts what is drawn next above the items drawn so far. Call between {@link #push} and {@link #pop}. */
+    public void raise() {
+        //#if <=1.21.1
+        graphics.pose().translate(0, 0, 200);
+        //#else
+        graphics.nextStratum();
+        //#endif
+    }
+
+    /** Text without a shadow, as vanilla draws container labels. */
+    public void label(String text, int x, int y, int argb) {
+        //#if <=1.21.1
+        graphics.drawString(font(), text, x, y, argb, false);
+        //#else
+        graphics.text(font(), text, x, y, argb, false);
         //#endif
     }
 

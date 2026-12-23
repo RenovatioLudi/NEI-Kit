@@ -2,6 +2,7 @@ package gtnhqol.neikit.neoforge;
 
 import gtnhqol.neikit.NeiKit;
 import gtnhqol.neikit.Packets;
+import gtnhqol.neikit.preparation.Preparation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -15,6 +16,7 @@ public final class NeoForgeMod {
 
     public NeoForgeMod(IEventBus modBus) {
         NeiKit.storage = new NeoForgeStorage();
+        Preparation.playerData = new NeoForgePlayerData();
         NeiKit.contentsOf = NeoForgeStorage::contentsOf;
         NeiKit.toPlayer = (player, payload) -> {
             //#if >=26.1.2

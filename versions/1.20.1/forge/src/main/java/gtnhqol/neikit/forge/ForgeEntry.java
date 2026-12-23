@@ -5,7 +5,11 @@ import gtnhqol.neikit.Packets;
 import gtnhqol.neikit.client.Client;
 import gtnhqol.neikit.client.Commands;
 import gtnhqol.neikit.client.Gfx;
+import gtnhqol.neikit.preparation.client.PrepClient;
+import gtnhqol.neikit.preparation.Preparation;
 import io.netty.buffer.Unpooled;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.FriendlyByteBuf;
@@ -47,19 +51,28 @@ public final class ForgeEntry {
         NeiKit.storage = new ForgeStorage();
         NeiKit.contentsOf = ForgeStorage::contentsOf;
 
-        EventNetworkChannel request = channel(Packets.PROBE_REQUEST.id);
-        EventNetworkChannel reply = channel(Packets.PROBE_REPLY.id);
-        NeiKit.toPlayer = (player, payload) -> send(reply, player, payload);
-        request.addListener((NetworkEvent.ClientCustomPayloadEvent event) -> {
-            Packets.ProbeRequest packet = Packets.PROBE_REQUEST.reader.apply(event.getPayload());
+        Preparation.playerData = new ForgePlayerData();
+
+        Map<ResourceLocation, EventNetworkChannel> channels = new HashMap<>();
+        for (Packets.Kind<?> kind : Packets.all()) {
+            EventNetworkChannel channel = channel(kind.id);
+            channels.put(kind.id, channel);
+            if (kind.toServer) receiveFromClient(channel, kind);
+        }
+        NeiKit.toPlayer = (player, payload) -> send(channels.get(payload.kind().id), player, payload);
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            ClientSide.init(FMLJavaModLoadingContext.get().getModEventBus(), channels);
+        }
+    }
+
+    private static <T extends Packets.Payload> void receiveFromClient(EventNetworkChannel channel, Packets.Kind<T> kind) {
+        channel.addListener((NetworkEvent.ClientCustomPayloadEvent event) -> {
+            T packet = kind.reader.apply(event.getPayload());
             NetworkEvent.Context context = event.getSource().get();
             ServerPlayer sender = context.getSender();
-            context.enqueueWork(() -> Packets.PROBE_REQUEST.handler.accept(packet, sender));
+            context.enqueueWork(() -> kind.handler.accept(packet, sender));
             context.setPacketHandled(true);
         });
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            ClientSide.init(FMLJavaModLoadingContext.get().getModEventBus(), request, reply);
-        }
     }
 
     private static EventNetworkChannel channel(ResourceLocation id) {
@@ -77,11 +90,11 @@ public final class ForgeEntry {
 
     /** Kept in its own class so a server never loads the client classes it names. */
     private static final class ClientSide {
-        static void init(IEventBus modBus, EventNetworkChannel request, EventNetworkChannel reply) {
+        static void init(IEventBus modBus, Map<ResourceLocation, EventNetworkChannel> channels) {
             Client.init(FMLPaths.CONFIGDIR.get(), ModList.get().isLoaded("notenoughitems"));
 
             NeiKit.serverHasMod = () -> Minecraft.getInstance().getConnection() != null
-                    && request.isRemotePresent(Minecraft.getInstance().getConnection().getConnection());
+                    && channels.get(Packets.PROBE_REQUEST.id).isRemotePresent(Minecraft.getInstance().getConnection().getConnection());
             NeiKit.toServer = payload -> {
                 FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
                 payload.write(buf);
@@ -89,12 +102,9 @@ public final class ForgeEntry {
                         NetworkDirection.PLAY_TO_SERVER.buildPacket(Pair.of(buf, 0), payload.kind().id);
                 Minecraft.getInstance().getConnection().send(packet.getThis());
             };
-            reply.addListener((NetworkEvent.ServerCustomPayloadEvent event) -> {
-                Packets.ProbeReply packet = Packets.PROBE_REPLY.reader.apply(event.getPayload());
-                NetworkEvent.Context context = event.getSource().get();
-                context.enqueueWork(() -> Packets.PROBE_REPLY.handler.accept(packet, null));
-                context.setPacketHandled(true);
-            });
+            for (Packets.Kind<?> kind : Packets.all()) {
+                if (!kind.toServer) receiveFromServer(channels.get(kind.id), kind);
+            }
 
             // Over the rest of the HUD, as the original draws after the whole frame.
             modBus.addListener((RegisterGuiOverlaysEvent event) -> event.registerAboveAll("hud",
@@ -111,13 +121,28 @@ public final class ForgeEntry {
                     event.setCanceled(true);
                 }
             });
+            PrepClient.init(ModList.get().isLoaded("notenoughitems"));
+            MinecraftForge.EVENT_BUS.addListener((ScreenEvent.Init.Post event) ->
+                    PrepClient.screenInit(event.getScreen(), event::addListener));
             MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
-                if (event.phase == TickEvent.Phase.END) Client.tick(Minecraft.getInstance());
+                if (event.phase != TickEvent.Phase.END) return;
+                Client.tick(Minecraft.getInstance());
+                PrepClient.tick(Minecraft.getInstance());
             });
             MinecraftForge.EVENT_BUS.addListener((RegisterClientCommandsEvent event) -> event.getDispatcher().register(
                     Commands.<CommandSourceStack>tree((source, text) -> source.sendSuccess(() -> text, false))));
             ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
                     () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> Client.configScreen(parent)));
         }
-    }
+    
+        private static <T extends Packets.Payload> void receiveFromServer(EventNetworkChannel channel,
+                Packets.Kind<T> kind) {
+            channel.addListener((NetworkEvent.ServerCustomPayloadEvent event) -> {
+                T packet = kind.reader.apply(event.getPayload());
+                NetworkEvent.Context context = event.getSource().get();
+                context.enqueueWork(() -> kind.handler.accept(packet, null));
+                context.setPacketHandled(true);
+            });
+        }
+}
 }

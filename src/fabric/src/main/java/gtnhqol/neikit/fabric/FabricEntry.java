@@ -17,6 +17,7 @@ public final class FabricEntry implements ModInitializer {
     @Override
     public void onInitialize() {
         NeiKit.storage = new FabricStorage();
+        FabricPlayerData.register();
         NeiKit.contentsOf = FabricStorage::contentsOf;
 
         //#if <=1.20.1
