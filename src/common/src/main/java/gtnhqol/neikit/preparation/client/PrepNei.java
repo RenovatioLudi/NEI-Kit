@@ -107,7 +107,7 @@ final class PrepNei {
         });
         chests(ContainerScreen.class);
         chests(ShulkerBoxScreen.class);
-        // NEI then draws its "?" preview in the area's grid and its craft key works there, with inventory items.
+        // NEI's craft key then works in the area's grid, with inventory items, and so does its "Require Shift" preview.
         CraftingGrid grid = new CraftingGrid(PrepMenu.RESULT, PrepMenu.GRID, 3, 3);
         API.addCraftingGrid(menu -> menu instanceof PrepMenu ? grid : null);
         // The "+" stays with this handler, which also uses the stored items.
