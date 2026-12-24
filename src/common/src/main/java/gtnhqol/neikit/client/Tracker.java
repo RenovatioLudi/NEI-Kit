@@ -246,7 +246,7 @@ final class Tracker {
     /** The craftable pull for a tree. True when it was tried. */
     boolean take(Minecraft mc, Screen screen, Viewer.Selection tree) {
         if (viewer == null || mc.player == null || tree == null || !tree.alive() || !tree.crafting()
-                || !viewer.canPull(screen)) {
+                || !viewer.canPull(screen) && !stored.supplies(screen)) {
             return false;
         }
         pull(mc, screen, tree);
@@ -286,6 +286,7 @@ final class Tracker {
         Map<String, Long> source = new HashMap<>();
         List<ItemStack> sourceStacks = new ArrayList<>();
         List<ItemStack> area = stored.area(screen);
+        List<ItemStack> network = area == null ? stored.network(screen) : null;
         if (area != null) {
             // Inside the area the pull takes from storage into the inventory.
             for (ItemStack stack : area) {
@@ -293,12 +294,21 @@ final class Tracker {
                 sourceStacks.add(stack);
             }
         } else {
-            for (Slot slot : screen.getMenu().slots) {
-                if (slot.container == player.getInventory() || slot instanceof ResultSlot || !slot.mayPickup(player)) {
-                    continue;
+            if (network != null) {
+                // A terminal's own slots are not storage.
+                for (ItemStack stack : network) {
+                    add(source, stack);
+                    sourceStacks.add(stack);
                 }
-                add(source, slot.getItem());
-                sourceStacks.add(slot.getItem());
+            } else {
+                for (Slot slot : screen.getMenu().slots) {
+                    if (slot.container == player.getInventory() || slot instanceof ResultSlot
+                            || !slot.mayPickup(player)) {
+                        continue;
+                    }
+                    add(source, slot.getItem());
+                    sourceStacks.add(slot.getItem());
+                }
             }
             // What is already prepared needn't be fetched again.
             stored.counts(viewer).forEach((id, amount) -> {

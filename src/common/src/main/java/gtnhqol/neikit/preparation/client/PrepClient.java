@@ -11,6 +11,7 @@ import gtnhqol.neikit.core.PlanBuilder;
 import gtnhqol.neikit.core.Recipe;
 import gtnhqol.neikit.preparation.PrepMenu;
 import gtnhqol.neikit.preparation.PrepPackets;
+import gtnhqol.neikit.preparation.Preparation;
 import gtnhqol.neikit.preparation.logic.Layout;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -76,6 +77,7 @@ public final class PrepClient implements Stored {
     /** Called once by the client entry, after {@link Client#init}. */
     public static void init(boolean neiLoaded) {
         PrepPackets.clientHandlers(INSTANCE::notice, INSTANCE::contents);
+        Preparation.shownStaged = INSTANCE::carried;
         Client.stored(INSTANCE);
         if (neiLoaded) {
             try {
@@ -254,17 +256,33 @@ public final class PrepClient implements Stored {
     }
 
     @Override
+    public boolean supplies(Screen screen) {
+        return screen instanceof AbstractContainerScreen<?> container && NeiKit.serverHasMod.getAsBoolean()
+                && Preparation.terminals.is(container.getMenu());
+    }
+
+    @Override
+    public List<ItemStack> network(Screen screen) {
+        if (!supplies(screen)) return null;
+        return Preparation.terminals.entries(((AbstractContainerScreen<?>) screen).getMenu()).stream()
+                .map(entry -> entry.stack().copyWithCount((int) Math.min(entry.amount(), Integer.MAX_VALUE)))
+                .toList();
+    }
+
+    @Override
     public boolean pull(Screen screen, Map<String, Long> materials) {
         Viewer viewer = Client.viewer();
-        if (viewer == null || !available() || !(screen instanceof AbstractContainerScreen<?> container)
-                || !(screen instanceof PrepScreen || screen.getClass() == ContainerScreen.class
-                        || screen.getClass() == ShulkerBoxScreen.class)) {
+        if (viewer == null || !(screen instanceof AbstractContainerScreen<?> container)) return false;
+        boolean terminal = supplies(screen);
+        if (!terminal && !(available() && (screen instanceof PrepScreen || screen.getClass() == ContainerScreen.class
+                || screen.getClass() == ShulkerBoxScreen.class))) {
             return false;
         }
         List<ItemStack> wanted = new ArrayList<>();
         materials.forEach((id, amount) ->
                 wanted.add(viewer.stack(id).copyWithCount((int) Math.min(amount, Integer.MAX_VALUE))));
-        PrepNei.pull(container, wanted);
+        if (terminal) PrepNei.pullTerminal(container.getMenu(), wanted);
+        else PrepNei.pull(container, wanted);
         return true;
     }
 

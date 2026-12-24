@@ -23,8 +23,15 @@ If you turn on "Share crafting plan" in the settings, the mod also serves the pl
 ## Pulling materials
 In a container NEI can pull from, point at a bookmarked crafting chain and press Ctrl+V (Ctrl with NEI's pull key) to take only the materials for the steps you can craft now.
 
+## AE2
+AE2 is optional. It is supported on 1.20.1 (Forge, Fabric), 1.21.1 (NeoForge) and 26.1.2, 26.2 and 26.3 (NeoForge). With it:
+
+- Ctrl+V works on ME terminals. It counts what the network stores and takes what the craftable steps need. The mod has to be on the server.
+- ME crafting terminals use the Preparation Area's items before the network's, both when a recipe is put into the grid and when the grid is restocked as you craft.
+- In JEI's recipe screen, AE2's missing marks count the Preparation Area's items.
+
 ## Preparation Area
-A storage area for materials, kept with your player, including through death. Open it with the chest button in the bottom left of a container screen. Put plain chests in its chest slot to give it room: 27 slots per chest, up to 32 chests. Materials pulled from a chest or shulker box go there first; Ctrl-click the button to send them to your inventory first, or only there. You can craft in it with the stored items.
+A storage area for materials, kept with your player, including through death. Open it with the chest button in the bottom left of a container screen. Put plain chests in its chest slot to give it room: 27 slots per chest, up to 32 chests. Materials pulled from a chest, shulker box or ME terminal go there first; Ctrl-click the button to send them to your inventory first, or only there. You can craft in it with the stored items.
 
 ## Commands and settings
 `/neikit` opens the settings and `/neikit help` lists the commands. Settings are saved in `config/neikit.properties`.
@@ -32,7 +39,7 @@ A storage area for materials, kept with your player, including through death. Op
 To choose which machines are marked, look at one and use `/neikit handler assign <category>`, then `/neikit handler manual_assign true` to mark only assigned blocks. `recipetabs.order` puts recipe tabs first and `recipetabs.hidden` hides them, by ID. The IDs are listed in `config/neikit-recipe-tabs.txt`.
 
 ## Not in this port
-AE2 terminal support and the GregTech multiblock features are left out. NEI's autocrafting cannot use what is in the Preparation Area.
+The GregTech multiblock features are left out. NEI's autocrafting cannot use what is in the Preparation Area, except on AE2's crafting terminals. AE2 has no build for Fabric after 1.20.1, and none yet for the 26.4 version this mod targets.
 
 ## Building
 `tools/build.sh all` builds every version and puts the jars in `dist/dev/`. `tools/build.sh 26.2` builds one.

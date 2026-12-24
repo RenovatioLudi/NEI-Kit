@@ -5,6 +5,7 @@ import gtnhqol.neikit.Packets;
 import gtnhqol.neikit.preparation.Preparation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -20,6 +21,9 @@ public final class NeoForgeMod {
         NeiKit.storage = new NeoForgeStorage();
         Preparation.playerData = new NeoForgePlayerData();
         NeiKit.contentsOf = NeoForgeStorage::contentsOf;
+        //#if <=26.3
+        if (ModList.get().isLoaded("ae2")) gtnhqol.neikit.ae2.Ae2Terminals.register();
+        //#endif
         NeiKit.toPlayer = (player, payload) -> {
             //#if >=26.1.2
             if (player.connection.hasChannel(payload.type())) PacketDistributor.sendToPlayer(player, payload);

@@ -29,6 +29,14 @@ java {
 // The shared code (plain Minecraft code) is compiled into this jar together with the Fabric glue in this module.
 sourceSets.main.java.srcDir '../common/src/main/java'
 sourceSets.main.resources.srcDir '../common/src/main/resources'
+//#if 1.20.1
+// What AE2's terminals use; only loaded when AE2 is installed. AE2 has no Fabric build after 1.20.1.
+sourceSets.main.java.srcDir '../ae2/java'
+sourceSets.main.resources.srcDir '../ae2/resources'
+def mixinConfigs = '"neikit-ae2.mixins.json"'
+//#else
+def mixinConfigs = ''
+//#endif
 
 //#if <=1.21.1
 loom {
@@ -67,6 +75,13 @@ dependencies {
     compileOnly neiDevJar('fabric')
     //#endif
 }
+
+//#if 1.20.1
+dependencies {
+    // AE2, optional. Not bundled.
+    modCompileOnly "maven.modrinth:ae2:${ae2_fabric}"
+}
+//#endif
 
 // src/main/java/com/terraformersmc holds the two Mod Menu interfaces ModMenuEntry implements. Mod Menu brings the real
 // ones, so they stay out of the jar.
@@ -117,9 +132,10 @@ processResources {
             minecraft_version    : minecraft_version,
             fabric_loader_version: findProperty('fabric_loader_min') ?: fabric_loader_version,
             java_version         : javaVersion,
+            mixin_configs        : mixinConfigs,
     ]
     inputs.properties props
-    filesMatching('fabric.mod.json') {
+    filesMatching(['fabric.mod.json', 'neikit-ae2.mixins.json']) {
         expand props
     }
 }

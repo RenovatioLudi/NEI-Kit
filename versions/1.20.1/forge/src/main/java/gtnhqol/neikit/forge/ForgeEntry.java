@@ -53,6 +53,7 @@ public final class ForgeEntry {
 
         NeiKit.init(FMLPaths.CONFIGDIR.get());
         Preparation.playerData = new ForgePlayerData();
+        if (ModList.get().isLoaded("ae2")) gtnhqol.neikit.ae2.Ae2Terminals.register();
 
         Map<ResourceLocation, EventNetworkChannel> channels = new HashMap<>();
         for (Packets.Kind<?> kind : Packets.all()) {

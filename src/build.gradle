@@ -14,6 +14,11 @@ allprojects {
             url = 'https://maven.blamejared.com'
             content { includeGroup 'mezz.jei' }
         }
+        // AE2, an optional dependency. The ids in gradle.properties are Modrinth's version ids.
+        maven {
+            url = 'https://api.modrinth.com/maven'
+            content { includeGroup 'maven.modrinth' }
+        }
     }
 }
 

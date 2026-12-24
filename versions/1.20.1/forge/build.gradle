@@ -16,6 +16,9 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 // The shared code (plain Minecraft code) is compiled into this jar together with the Forge glue in this module.
 sourceSets.main.java.srcDir '../common/src/main/java'
 sourceSets.main.resources.srcDir '../common/src/main/resources'
+// What AE2's terminals use; only loaded when AE2 is installed.
+sourceSets.main.java.srcDir '../ae2/java'
+sourceSets.main.resources.srcDir '../ae2/resources'
 
 // Test driver (../common/src/smoketest + src/smoketest): its own jar for test copies of Prism instances, never part of the mod.
 // ./gradlew :forge:reobfSmoketestJar -> forge/build/libs/neikit-smoketest-forge-1.20.1-<version>.jar (SRG names)
@@ -49,6 +52,15 @@ legacyForge {
     }
 }
 
+mixin {
+    config 'neikit-ae2.mixins.json'
+}
+
+// Forge 1.20.1 finds a mod's mixins through this line of the jar's manifest.
+tasks.named('jar') {
+    manifest.attributes('MixinConfigs': 'neikit-ae2.mixins.json')
+}
+
 obfuscation {
     reobfuscate(smoketestJar, sourceSets.smoketest) {
         archiveBaseName = 'neikit-smoketest-forge-1.20.1'
@@ -63,6 +75,8 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"
     // NEI Rewrite, optional (see neiDevJar in ../build.gradle). Not bundled.
     compileOnly neiDevJar('forge')
+    // AE2, optional. Not bundled.
+    modCompileOnly "maven.modrinth:ae2:${ae2_forge}"
 }
 
 // Fills ${...} in mods.toml from gradle.properties
@@ -76,8 +90,9 @@ processResources {
             mod_version            : mod_version,
             mod_authors            : mod_authors,
     ]
+    props.java_version = 17
     inputs.properties props
-    filesMatching('META-INF/mods.toml') {
+    filesMatching(['META-INF/mods.toml', 'neikit-ae2.mixins.json']) {
         expand props
     }
 }

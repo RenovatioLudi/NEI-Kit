@@ -11,6 +11,11 @@ base {
 // The shared code (plain Minecraft code) is compiled into this jar together with the NeoForge glue in this module.
 sourceSets.main.java.srcDir '../common/src/main/java'
 sourceSets.main.resources.srcDir '../common/src/main/resources'
+//#if <=26.3
+// What AE2's terminals use; only loaded when AE2 is installed.
+sourceSets.main.java.srcDir '../ae2/java'
+sourceSets.main.resources.srcDir '../ae2/resources'
+//#endif
 
 //#if 1.21.1
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -68,7 +73,21 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     // NEI Rewrite, optional (see neiDevJar in ../build.gradle). Not bundled.
     compileOnly neiDevJar('neoforge')
+    //#if <=26.3
+    // AE2, optional. Not bundled.
+    compileOnly "maven.modrinth:ae2:${ae2_neoforge}"
+    //#endif
 }
+//#if <=26.3
+
+tasks.named('processResources') {
+    var props = [java_version: java.toolchain.languageVersion.get().asInt()]
+    inputs.properties props
+    filesMatching('neikit-ae2.mixins.json') {
+        expand props
+    }
+}
+//#endif
 
 // Fills ${...} in src/main/templates (META-INF/neoforge.mods.toml) from gradle.properties.
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

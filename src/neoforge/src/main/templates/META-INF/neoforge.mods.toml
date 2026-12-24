@@ -3,6 +3,12 @@ modLoader="javafml"
 loaderVersion="[4,)"
 #?endif
 license="${mod_license}"
+#?if <=26.3
+
+# Only AE2's terminals; nothing happens without AE2.
+[[mixins]]
+config="neikit-ae2.mixins.json"
+#?endif
 
 [[mods]]
 modId="${mod_id}"

@@ -6,10 +6,14 @@ import codechicken.nei.api.IBookmarkContainerHandler;
 import codechicken.nei.api.RecipeTransferHandler;
 import codechicken.nei.recipe.RecipeView;
 import gtnhqol.neikit.NeiKit;
+import gtnhqol.neikit.client.Client;
 import gtnhqol.neikit.client.Compat;
+import gtnhqol.neikit.client.Viewer;
 import gtnhqol.neikit.core.Settings;
 import gtnhqol.neikit.preparation.PrepMenu;
 import gtnhqol.neikit.preparation.PrepPackets;
+import gtnhqol.neikit.preparation.Preparation;
+import gtnhqol.neikit.preparation.Terminals;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -162,27 +166,60 @@ final class PrepNei {
     private static void pullChest(AbstractContainerMenu menu, List<ItemStack> items) {
         Player player = Minecraft.getInstance().player;
         if (player == null) return;
-        List<Integer> pairs = new ArrayList<>();
-        for (ItemStack wanted : items) {
-            for (Slot slot : menu.slots) {
-                if (slot.container != player.getInventory() && PrepTransfer.same(slot.getItem(), wanted)) {
-                    pairs.add(slot.index);
-                    pairs.add(wanted.getCount());
-                    break;
-                }
-            }
+        List<Terminals.Entry> held = new ArrayList<>();
+        for (Slot slot : menu.slots) {
+            if (slot.container != player.getInventory()) add(held, slot.index, slot.getItem());
         }
-        sendPull(menu.containerId, pairs);
+        ask(menu.containerId, held, items);
+    }
+
+    /** Takes these amounts from an ME terminal's network. */
+    static void pullTerminal(AbstractContainerMenu menu, List<ItemStack> items) {
+        // The terminal numbers its entries from zero up.
+        ask(menu.containerId, Preparation.terminals.entries(menu).stream()
+                .filter(entry -> entry.serial() <= Integer.MAX_VALUE).toList(), items);
     }
 
     private static void pullStored(int window, List<ItemStack> items) {
+        List<Terminals.Entry> held = new ArrayList<>();
+        for (int i = 0; i < PrepClient.SIZE; i++) add(held, i, PrepClient.INSTANCE.stack(i));
+        ask(window, held, items);
+    }
+
+    /** One entry per kind of item: the server takes a kind from all the slots that hold it. */
+    private static void add(List<Terminals.Entry> held, int number, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        for (int i = 0; i < held.size(); i++) {
+            Terminals.Entry entry = held.get(i);
+            if (PrepTransfer.same(entry.stack(), stack)) {
+                held.set(i, new Terminals.Entry(entry.serial(), entry.stack(), entry.amount() + stack.getCount()));
+                return;
+            }
+        }
+        held.add(new Terminals.Entry(number, stack, stack.getCount()));
+    }
+
+    /**
+     * Sends the numbers and amounts that make up the wanted stacks: the very same item first, then others NEI counts
+     * as that item, such as a used tool.
+     */
+    private static void ask(int window, List<Terminals.Entry> held, List<ItemStack> wanted) {
+        Viewer viewer = Client.viewer();
         List<Integer> pairs = new ArrayList<>();
-        for (ItemStack wanted : items) {
-            for (int i = 0; i < PrepClient.SIZE; i++) {
-                if (PrepTransfer.same(PrepClient.INSTANCE.stack(i), wanted)) {
-                    pairs.add(i);
-                    pairs.add(wanted.getCount());
-                    break;
+        for (ItemStack stack : wanted) {
+            String id = viewer == null ? null : viewer.id(stack);
+            int left = stack.getCount();
+            for (boolean exact : new boolean[] {true, false}) {
+                for (Terminals.Entry entry : held) {
+                    if (left <= 0) break;
+                    if (PrepTransfer.same(entry.stack(), stack) != exact
+                            || !exact && (id == null || !id.equals(viewer.id(entry.stack())))) {
+                        continue;
+                    }
+                    int count = (int) Math.min(left, entry.amount());
+                    pairs.add((int) entry.serial());
+                    pairs.add(count);
+                    left -= count;
                 }
             }
         }

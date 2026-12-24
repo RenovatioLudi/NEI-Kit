@@ -1,0 +1,10 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnhqol.neikit.mixin",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "mixins": ["Ae2FillMixin", "Ae2MissingMixin", "Ae2RefillMixin"],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

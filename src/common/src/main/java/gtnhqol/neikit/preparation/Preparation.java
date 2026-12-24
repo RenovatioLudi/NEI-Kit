@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,6 +36,12 @@ public final class Preparation {
 
     public static PlayerData playerData;
 
+    /** Storage network terminals; the AE2 module replaces this when AE2 is installed. */
+    public static Terminals terminals = Terminals.NONE;
+
+    /** Client: the stored stacks, for marks drawn by code shared with the server. */
+    public static Supplier<List<ItemStack>> shownStaged = List::of;
+
     private Preparation() {
     }
 
@@ -47,6 +55,11 @@ public final class Preparation {
         if (!enabled()) {
             if (action.op() == PrepPackets.SUBSCRIBE) {
                 NeiKit.toPlayer.accept(player, new PrepPackets.Contents(false, 0, true, true, List.of()));
+            } else if (action.op() == PrepPackets.PULL && args.length >= 2 && args.length % 2 == 0
+                    && player.isAlive() && !player.isSpectator()) {
+                // An ME terminal can still be pulled from, into the inventory.
+                AbstractContainerMenu menu = window(player, args[0]);
+                if (menu != null && terminals.is(menu)) pullTerminal(player, menu, null, Moves.Priority.PLAYER_ONLY, args);
             }
             return;
         }
@@ -56,6 +69,7 @@ public final class Preparation {
             // Sending everything is costly, so not more than once a second.
             if (stock.subscribed >= 0 && player.tickCount - stock.subscribed < 20) return;
             stock.subscribed = player.tickCount;
+            stock.synced = true;
             stock.resend();
             stock.commit(player);
             return;
@@ -175,6 +189,8 @@ public final class Preparation {
         } else if (menu.getClass() == ChestMenu.class || menu.getClass() == ShulkerBoxMenu.class) {
             // Only vanilla's own classes: a subclass may be a server menu that must not be emptied behind its back.
             pullContainer(player, menu, stock, Moves.Priority.values()[args[1]], args);
+        } else if (terminals.is(menu)) {
+            pullTerminal(player, menu, stock, Moves.Priority.values()[args[1]], args);
         } else {
             NeiKit.toPlayer.accept(player, new PrepPackets.Notice(PrepPackets.REFUSED, args[0], 0));
             return;
@@ -233,10 +249,79 @@ public final class Preparation {
         }
         writeStock(stock, items, storage);
         writeInventory(player, items, held);
+        announce(player, staged);
+    }
+
+    private static void announce(ServerPlayer player, int staged) {
         if (staged > 0) {
             player.sendSystemMessage(staged == 1 ? Component.translatable("neikit.preparation.added.one")
                     : Component.translatable("neikit.preparation.added", staged));
         }
+    }
+
+    /** Out of a storage network; the pairs name entries by the terminal's numbers. No stock while the area is off. */
+    private static void pullTerminal(ServerPlayer player, AbstractContainerMenu menu, Stock stock,
+            Moves.Priority priority, int[] args) {
+        Items items = new Items();
+        Slots storage = stock == null ? new Slots(0) : items.read(List.of(stock.items));
+        int capacity = stock == null ? 0 : stock.capacity();
+        Slots held = items.read(inventory(player));
+        Slots before = held.copy();
+        int staged = 0;
+        for (int i = 2; i + 1 < args.length; i += 2) {
+            ItemStack wanted = terminals.item(menu, args[i]);
+            if (wanted.isEmpty()) continue;
+            int kind = items.kind(wanted);
+            int limit = items.limit.applyAsInt(kind);
+            Moves.Priority route = Stock.size(wanted, player) > Stock.STACK_BYTES ? Moves.Priority.PLAYER_ONLY : priority;
+            long room = Moves.room(held, kind, limit)
+                    + (route == Moves.Priority.PLAYER_ONLY ? 0 : Moves.room(storage, capacity, kind, limit));
+            // Never more out of the network than there is a place for.
+            int taken = (int) terminals.extract(menu, wanted, Math.min(args[i + 1], room));
+            if (taken <= 0) continue;
+            Slots source = new Slots(1);
+            source.set(0, kind, taken);
+            staged += Moves.pull(source, storage, capacity, held, route, kind, taken, limit);
+        }
+        if (stock != null) writeStock(stock, items, storage);
+        // Taking from the network changes the terminal carried in the inventory: a portable cell's contents, a
+        // wireless terminal's charge. So only the slots the move changed are written, never one as it was before.
+        for (int i = 0; i < 36; i++) {
+            if (held.kind[i] == before.kind[i] && held.count[i] == before.count[i]) continue;
+            player.getInventory().setItem(i, items.stack(held.kind[i], held.count[i]));
+        }
+        player.getInventory().setChanged();
+        announce(player, staged);
+    }
+
+    /**
+     * One stored item for an ME crafting grid: from the first stored stack {@code same} accepts, else the first
+     * {@code other} accepts. Empty when there is none, or when the player's game has never been sent the area.
+     */
+    public static ItemStack takeStaged(ServerPlayer player, Predicate<ItemStack> same, Predicate<ItemStack> other) {
+        if (!enabled() || !player.isAlive()) return ItemStack.EMPTY;
+        Stock stock = Stock.of(player);
+        if (!stock.synced) return ItemStack.EMPTY;
+        int slot = find(stock, same);
+        if (slot < 0) slot = find(stock, other);
+        if (slot < 0) return ItemStack.EMPTY;
+        ItemStack left = stock.items[slot].copy();
+        ItemStack one = left.split(1);
+        stock.set(slot, left.isEmpty() ? ItemStack.EMPTY : left);
+        stock.commit(player);
+        return one;
+    }
+
+    private static int find(Stock stock, Predicate<ItemStack> accepts) {
+        // Asking about a recipe is costly, so each kind of item is asked about once.
+        List<ItemStack> refused = new ArrayList<>();
+        for (int i = 0; i < Stock.SIZE; i++) {
+            ItemStack stack = stock.items[i];
+            if (stack.isEmpty() || refused.stream().anyMatch(seen -> Items.same(seen, stack))) continue;
+            if (accepts.test(stack)) return i;
+            refused.add(stack);
+        }
+        return -1;
     }
 
     /** The "Fill" and "Empty" buttons. */

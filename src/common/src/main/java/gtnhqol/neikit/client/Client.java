@@ -55,7 +55,7 @@ public final class Client {
             Screen screen = Compat.screen(Minecraft.getInstance());
             KeyMapping key = tracker.viewer.pullKey();
             if (key == null || key.isUnbound() || screen == null || !group.crafting()
-                    || !tracker.viewer.canPull(screen)) {
+                    || !tracker.viewer.canPull(screen) && !tracker.stored.supplies(screen)) {
                 return List.of();
             }
             return List.of(new Viewer.Hint("Ctrl + " + key.getTranslatedKeyMessage().getString(),

@@ -24,7 +24,17 @@ public interface Stored {
         return List.of();
     }
 
-    /** Moves these amounts out of the screen's container or out of the area. False where the area has no part. */
+    /** True when this screen is a storage network this mod can take from itself. */
+    default boolean supplies(Screen screen) {
+        return false;
+    }
+
+    /** What that network holds, or null when the screen is not one. */
+    default List<ItemStack> network(Screen screen) {
+        return null;
+    }
+
+    /** Moves these amounts out of the screen's container, its network or the area. False where the area has no part. */
     default boolean pull(Screen screen, Map<String, Long> materials) {
         return false;
     }

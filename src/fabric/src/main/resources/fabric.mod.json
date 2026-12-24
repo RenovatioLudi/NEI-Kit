@@ -7,6 +7,7 @@
   "authors": ["${mod_authors}"],
   "license": "${mod_license}",
   "environment": "*",
+  "mixins": [${mixin_configs}],
   "entrypoints": {
     "main": ["gtnhqol.neikit.fabric.FabricEntry"],
     "client": ["gtnhqol.neikit.fabric.FabricClient"],

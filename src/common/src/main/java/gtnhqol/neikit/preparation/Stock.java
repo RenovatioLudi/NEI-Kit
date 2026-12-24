@@ -58,17 +58,27 @@ final class Stock {
     private final WeakReference<ServerPlayer> owner;
     /** The server tick count of the player at the last full send. */
     int subscribed = -1;
+    /** The player's game has asked for the area, so it shows what is stored. */
+    boolean synced;
+    /** Stays the same through a respawn, unlike the player. */
+    private final Object connection;
+    /** Each slot as last saved, so that saving after a change doesn't write out every stack again. */
+    private final CompoundTag[] written = new CompoundTag[SIZE];
 
     private Stock(ServerPlayer player) {
         owner = new WeakReference<>(player);
+        connection = player.connection;
         Arrays.fill(items, ItemStack.EMPTY);
     }
 
     static Stock of(ServerPlayer player) {
         Stock stock = LOADED.get(player.getUUID());
         if (stock == null || stock.owner.get() != player) {
+            // After a respawn the same game is still connected and still shows the area.
+            boolean synced = stock != null && stock.synced && stock.connection == player.connection;
             LOADED.values().removeIf(old -> old.owner.get() == null);
             stock = new Stock(player);
+            stock.synced = synced;
             stock.load(Preparation.playerData.read(player), player);
             LOADED.put(player.getUUID(), stock);
         }
@@ -94,6 +104,7 @@ final class Stock {
 
     void set(int slot, ItemStack stack) {
         items[slot] = stack;
+        written[slot] = null;
         versions[slot]++;
         unsent[slot] = true;
         dirty = true;
@@ -142,11 +153,14 @@ final class Stock {
         ListTag list = new ListTag();
         for (int i = 0; i < SIZE; i++) {
             if (items[i].isEmpty()) continue;
-            CompoundTag entry = new CompoundTag();
-            entry.putInt("Slot", i);
-            entry.put("Item", write(items[i], player));
-            entry.putInt("DataVersion", dataVersion());
-            list.add(entry);
+            if (written[i] == null) {
+                CompoundTag entry = new CompoundTag();
+                entry.putInt("Slot", i);
+                entry.put("Item", write(items[i], player));
+                entry.putInt("DataVersion", dataVersion());
+                written[i] = entry;
+            }
+            list.add(written[i]);
         }
         root.put("Items", list);
         ListTag kept = new ListTag();
