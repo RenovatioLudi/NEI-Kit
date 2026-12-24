@@ -33,6 +33,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+//#if <=1.21.1
+import net.minecraft.client.gui.GuiGraphics;
+//#else
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//#endif
 import net.minecraft.client.gui.screens.Screen;
 //#if >=26.1.2
 import net.minecraft.resources.Identifier;
@@ -60,6 +65,7 @@ public final class Nei implements Viewer {
     private Method containerPull;
     private Method containerAvailable;
     private Method pullGroup;
+    private Method icon;
     private Tracked opened;
     /** NEI's bookmark groups as last read, or null after they changed. */
     private Map<BookmarkGroupId, BookmarkGroup> groups;
@@ -339,7 +345,34 @@ public final class Nei implements Viewer {
         //#else
         ResourceLocation name = ResourceLocation.tryParse(id);
         //#endif
-        return name == null ? ItemStack.EMPTY : BuiltInRegistries.ITEM.getOptional(name).map(ItemStack::new).orElse(known);
+        return name == null ? ItemStack.EMPTY
+                : BuiltInRegistries.ITEM.getOptional(name).map(item -> FluidDisplay.named(new ItemStack(item))).orElse(known);
+    }
+
+    /** NEI's own item drawing, which gives fluids their texture. It is not public, so it is looked up once. */
+    @Override
+    //#if <=1.21.1
+    public boolean icon(GuiGraphics graphics, ItemStack stack, int x, int y) {
+    //#else
+    public boolean icon(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
+    //#endif
+        if (broken) return false;
+        try {
+            if (icon == null) {
+                icon = Class.forName("codechicken.nei.client.Draw")
+                        //#if <=1.21.1
+                        .getDeclaredMethod("stack", GuiGraphics.class, ItemStack.class, int.class, int.class);
+                        //#else
+                        .getDeclaredMethod("stack", GuiGraphicsExtractor.class, ItemStack.class, int.class, int.class);
+                        //#endif
+                icon.setAccessible(true);
+            }
+            icon.invoke(null, graphics, stack, x, y);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            fail(e);
+            return false;
+        }
     }
 
     @Override

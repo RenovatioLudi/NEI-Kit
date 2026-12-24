@@ -5,6 +5,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.KeyMapping;
+//#if <=1.21.1
+import net.minecraft.client.gui.GuiGraphics;
+//#else
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//#endif
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
@@ -56,6 +61,13 @@ public interface Viewer {
     String id(ItemStack stack);
 
     ItemStack stack(String id);
+
+    /** Draws a stack's icon as the viewer does; vanilla has none for its fluids. False to draw it the vanilla way. */
+    //#if <=1.21.1
+    boolean icon(GuiGraphics graphics, ItemStack stack, int x, int y);
+    //#else
+    boolean icon(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y);
+    //#endif
 
     /** The id a fluid is counted under, amounts in mB. */
     String fluidId(Fluid fluid);

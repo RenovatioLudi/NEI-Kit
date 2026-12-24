@@ -54,23 +54,31 @@ public final class Gfx {
 
     /** An item with its durability bar, and {@code count} in the corner when it is not empty. */
     public void item(ItemStack stack, int x, int y, String count) {
+        icon(stack, x, y);
         //#if <=1.21.1
-        graphics.renderItem(stack, x, y);
         graphics.renderItemDecorations(font(), stack, x, y, count);
         //#else
-        graphics.item(stack, x, y);
         graphics.itemDecorations(font(), stack, x, y, count);
         //#endif
     }
 
     /** An item with its durability bar and, above one, its count. */
     public void stack(ItemStack stack, int x, int y) {
+        icon(stack, x, y);
         //#if <=1.21.1
-        graphics.renderItem(stack, x, y);
         graphics.renderItemDecorations(font(), stack, x, y);
         //#else
-        graphics.item(stack, x, y);
         graphics.itemDecorations(font(), stack, x, y);
+        //#endif
+    }
+
+    private void icon(ItemStack stack, int x, int y) {
+        Viewer viewer = Client.viewer();
+        if (viewer != null && viewer.icon(graphics, stack, x, y)) return;
+        //#if <=1.21.1
+        graphics.renderItem(stack, x, y);
+        //#else
+        graphics.item(stack, x, y);
         //#endif
     }
 
