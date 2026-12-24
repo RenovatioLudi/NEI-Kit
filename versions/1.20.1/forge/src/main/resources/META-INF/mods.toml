@@ -29,6 +29,6 @@ Crafting tracker, machine markers and craftable material pull for NEI Rewrite, p
 [[dependencies.${mod_id}]]
     modId="notenoughitems"
     mandatory=false
-    versionRange="[0,)"
+    versionRange="[1.5.0,)"
     ordering="AFTER"
     side="CLIENT"

@@ -3,7 +3,7 @@
 A quality of life mod ported from [ChromaPIE's NEI Kit](https://github.com/ChromaPIE/nei-kit) (version 1.3.3, for Minecraft 1.7.10) to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with its author or the GTNH team.
 
 ## Requirements
-The client needs NEI Rewrite. Without it, only hiding recipe tabs works. Following a crafting tree needs a NEI Rewrite newer than 1.4.2.
+The client needs NEI Rewrite 1.5.0 or newer. Without NEI Rewrite, only hiding recipe tabs works.
 
 The server side is optional. Install the mod there as well to use the Preparation Area and to have machine markers count what is already in a machine's inputs. Fabric also needs Fabric API (0.92.0 or newer on 1.20.1).
 

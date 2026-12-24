@@ -2,6 +2,7 @@ package gtnhqol.neikit.preparation.client;
 
 import codechicken.nei.NEIConfig;
 import codechicken.nei.api.API;
+import codechicken.nei.api.CraftingGrid;
 import codechicken.nei.api.IBookmarkContainerHandler;
 import codechicken.nei.api.RecipeTransferHandler;
 import codechicken.nei.recipe.RecipeView;
@@ -106,6 +107,10 @@ final class PrepNei {
         });
         chests(ContainerScreen.class);
         chests(ShulkerBoxScreen.class);
+        // NEI then draws its "?" preview in the area's grid and its craft key works there, with inventory items.
+        CraftingGrid grid = new CraftingGrid(PrepMenu.RESULT, PrepMenu.GRID, 3, 3);
+        API.addCraftingGrid(menu -> menu instanceof PrepMenu ? grid : null);
+        // The "+" stays with this handler, which also uses the stored items.
         API.registerRecipeTransferHandler(PrepMenu.class, new RecipeTransferHandler() {
             @Override
             public boolean canTransfer(AbstractContainerMenu menu, RecipeView recipe) {

@@ -58,7 +58,8 @@ public final class Nei implements Viewer {
 
     /** The calls added for this mod, which an older NEI Rewrite lacks. */
     private static final List<String> CALLS = List.of("getTreeGroup", "onTreeChanged", "refreshTree", "solveChain",
-            "addPullKey", "addGroupHotkeys", "addAvailableItems", "getRecipeTabs", "setRecipeTabs");
+            "addPullKey", "addGroupHotkeys", "addAvailableItems", "getRecipeTabs", "setRecipeTabs",
+            "addCraftingGrid");
 
     private final boolean calls;
     private boolean broken;

@@ -20,6 +20,9 @@
     "java": ">=${java_version}",
     "fabric-api": ">=0.92.0"
   },
+  "breaks": {
+    "notenoughitems": "<1.5.0"
+  },
   "suggests": {
     "notenoughitems": "*",
     "modmenu": "*"
