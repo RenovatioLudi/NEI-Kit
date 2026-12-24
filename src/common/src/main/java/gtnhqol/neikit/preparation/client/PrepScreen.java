@@ -28,6 +28,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import com.mojang.blaze3d.platform.InputConstants;
 //#endif
 
 /**
@@ -393,7 +394,7 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
 
     private boolean press(double x, double y, int button, boolean shift) {
         int index = hovered(x, y);
-        if (index < 0 || button > 1) return false;
+        if (index < 0 || button < 0 || button > 1) return false;
         pressed = true;
         dragged = index;
         Layout.Cell cell = cell(index);
@@ -428,6 +429,14 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
         dragged = index;
         return true;
     }
+
+    //#if >1.21.1
+    /** The move rules count 0 for left and 1 for right, as 1.7.10 did; 26.3 changed the numbers the game passes. */
+    private static int side(int button) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) return 0;
+        return button == InputConstants.MOUSE_BUTTON_RIGHT ? 1 : -1;
+    }
+    //#endif
 
     private boolean release() {
         boolean was = pressed;
@@ -480,7 +489,7 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
     //#else
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return press(event.x(), event.y(), event.button(), event.hasShiftDown())
+        return press(event.x(), event.y(), side(event.button()), event.hasShiftDown())
                 || super.mouseClicked(event, doubleClick);
     }
 
