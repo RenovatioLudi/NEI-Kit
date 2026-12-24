@@ -17,7 +17,11 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+//#if <=26.3
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+//#else
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
+//#endif
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
@@ -50,7 +54,8 @@ public final class NeoForgeClient {
         modBus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(NeiKit.id("hud"),
                 (graphics, delta) -> Client.render(new Gfx(graphics))));
         //#else
-        modBus.addListener((RegisterGuiLayersEvent event) -> event.registerAboveAll(NeiKit.id("hud"),
+        // NeoForge renamed its GUI layers to HUD layers during the 26.4 betas.
+        modBus.addListener((RegisterHudLayersEvent event) -> event.registerAboveAll(NeiKit.id("hud"),
                 graphics -> Client.render(new Gfx(graphics))));
         //#endif
 
