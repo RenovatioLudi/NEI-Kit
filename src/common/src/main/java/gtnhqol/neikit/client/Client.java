@@ -58,7 +58,7 @@ public final class Client {
                     || !tracker.viewer.canPull(screen) && !tracker.stored.supplies(screen)) {
                 return List.of();
             }
-            return List.of(new Viewer.Hint("Ctrl + " + key.getTranslatedKeyMessage().getString(),
+            return List.of(new Viewer.Hint(I18n.get("nei.hotkeys.with_ctrl", key.getTranslatedKeyMessage().getString()),
                     I18n.get("neikit.bookmark.pull_craftable")));
         }
 

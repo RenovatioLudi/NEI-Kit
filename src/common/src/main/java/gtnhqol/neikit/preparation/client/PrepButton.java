@@ -40,7 +40,7 @@ final class PrepButton extends AbstractButton {
                 .append("\n")
                 .append(Component.translatable("neikit.preparation.priority." + priority.name()).withStyle(color))
                 .append("\n")
-                .append(Component.translatable("neikit.preparation.cycle", mac ? "Cmd" : "Ctrl"))));
+                .append(Component.translatable("neikit.preparation.cycle", mac ? "CMD" : "CTRL"))));
     }
 
     private void press(boolean control) {

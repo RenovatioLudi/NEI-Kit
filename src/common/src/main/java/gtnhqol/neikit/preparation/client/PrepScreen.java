@@ -22,6 +22,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 //#if <=1.21.1
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Font;
 //#else
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.InputWithModifiers;
@@ -178,13 +179,14 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
         }
     }
 
+    /** Where the original's text widgets put their glyphs, measured on GTNH at GUI scales 2 and 3. */
     private void texts(Gfx gfx) {
-        label(gfx, title, 7, 6);
-        label(gfx, Component.translatable("container.inventory"), 7, 136);
-        label(gfx, Component.translatable("neikit.preparation.chests"), 179, 8);
-        label(gfx, Component.translatable("neikit.preparation.workbench"), 179, 95);
-        centered(gfx, (page + 1) + "/" + Math.max(1, pages.size()), 123, 160, 8);
-        centered(gfx, client.used() + "/" + client.capacity(), 179, 233, 45);
+        label(gfx, title, 8, 7);
+        label(gfx, Component.translatable("container.inventory"), 8, 137);
+        label(gfx, Component.translatable("neikit.preparation.chests"), 180, 9);
+        label(gfx, Component.translatable("neikit.preparation.workbench"), 179, 96);
+        centered(gfx, (page + 1) + "/" + Math.max(1, pages.size()), 124, 161, 8);
+        gfx.label(client.used() + "/" + client.capacity(), 179, 46, LABEL);
     }
 
     private void label(Gfx gfx, Component text, int x, int y) {
@@ -590,6 +592,13 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
         protected void renderWidget(GuiGraphics graphics, int x, int y, float partialTick) {
             describe();
             super.renderWidget(graphics, x, y, partialTick);
+        }
+
+        /** Vanilla centres the text one pixel right of where the original's button puts it. */
+        @Override
+        public void renderString(GuiGraphics graphics, Font font, int color) {
+            graphics.drawString(font, getMessage(), getX() + (width - font.width(getMessage())) / 2,
+                    getY() + (height - 8) / 2, color);
         }
         //#else
         @Override
