@@ -5,7 +5,7 @@ A quality of life mod ported from [ChromaPIE's NEI Kit](https://github.com/Chrom
 ## Requirements
 The client needs NEI Rewrite. Without it, only hiding recipe tabs works. Following a crafting tree needs a NEI Rewrite newer than 1.4.2.
 
-The server side is optional. Install the mod there as well to use the Preparation Area and to have machine markers count what is already in a machine's inputs. Fabric also needs Fabric API.
+The server side is optional. Install the mod there as well to use the Preparation Area and to have machine markers count what is already in a machine's inputs. Fabric also needs Fabric API (0.92.0 or newer on 1.20.1).
 
 ## Following a crafting tree
 Open the crafting tree of an NEI bookmark group and turn on the inventory snapshot. The HUD then lists the remaining steps in order:
@@ -42,6 +42,8 @@ To choose which machines are marked, look at one and use `/neikit handler assign
 The GregTech multiblock features are left out. NEI's autocrafting cannot use what is in the Preparation Area, except on AE2's crafting terminals. AE2 has no build for Fabric after 1.20.1, and none yet for the 26.4 version this mod targets.
 
 ## Building
-`tools/build.sh all` builds every version and puts the jars in `dist/dev/`. `tools/build.sh 26.2` builds one.
+You need a Java 25 JDK, Python 3 and NEI Rewrite's development jars (`notenoughitems-DEV-<mc>-<loader>.jar`, built from its source). Point `NEI_DEV_DIR` at the folder that has them.
+
+`tools/build.sh all` builds every version and puts the jars in `dist/dev/`. `tools/build.sh 26.2` builds one. The script runs Gradle offline, so on a new machine first fetch the dependencies for each version: `python3 tools/sync.py 26.2`, then `./gradlew build` in `Versions/26.2`.
 
 License: MIT, like the original.

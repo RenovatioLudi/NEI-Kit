@@ -16,7 +16,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 description='''
-Crafting tracker, machine markers and craftable material pull for NEI Rewrite, ported from ChromaPIE's NEI Kit for 1.7.10, by ${mod_authors}. Optional on the server.
+Crafting tracker, machine markers and craftable material pull for NEI Rewrite, ported from ChromaPIE's NEI Kit for 1.7.10. Optional on the server.
 '''
 
 [[dependencies.${mod_id}]]

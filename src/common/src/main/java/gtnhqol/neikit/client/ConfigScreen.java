@@ -37,41 +37,43 @@ public final class ConfigScreen extends Screen {
         Settings settings = NeiKit.settings;
         int left = width / 2 - COLUMN - 2;
         int right = width / 2 + 2;
-        int top = Math.max(16, (height - 11 * ROW) / 2 + 8);
+        // The lowest scaled height is 240, which fits only with the rows touching.
+        int step = height < 250 ? 20 : ROW;
+        int top = step < ROW ? 16 : (height - 11 * ROW) / 2 + 8;
         StringWidget heading = new StringWidget(width / 2 - 100, top - 14, 200, 10, title, font);
         addRenderableWidget(heading);
 
         int row = top;
         toggle(left, row, "hud.enabled", () -> settings.hudEnabled, value -> settings.hudEnabled = value);
-        row += ROW;
+        row += step;
         addRenderableWidget(Button.builder(corner(), button -> {
             settings.corner = Settings.Corner.values()[(settings.corner.ordinal() + 1) % Settings.Corner.values().length];
             button.setMessage(corner());
         }).bounds(left, row, COLUMN, 20).build());
-        row += ROW;
+        row += step;
         slider(left, row, "hud.offsetX", 0, 1000, settings.offsetX, value -> settings.offsetX = value);
-        row += ROW;
+        row += step;
         slider(left, row, "hud.offsetY", 0, 1000, settings.offsetY, value -> settings.offsetY = value);
-        row += ROW;
+        row += step;
         slider(left, row, "hud.maxRows", 1, 40, settings.maxRows, value -> settings.maxRows = value);
-        row += ROW;
+        row += step;
         slider(left, row, "hud.maxWidth", 100, 500, settings.maxWidth, value -> settings.maxWidth = value);
-        row += ROW;
+        row += step;
         toggle(left, row, "lan.enabled", () -> settings.lanEnabled, value -> settings.lanEnabled = value);
 
         row = top;
         toggle(right, row, "machines.enabled", () -> settings.machineMarkers, value -> settings.machineMarkers = value);
-        row += ROW;
+        row += step;
         slider(right, row, "machines.radius", 1, 64, settings.machineRadius, value -> settings.machineRadius = value);
-        row += ROW;
+        row += step;
         // Tenths, from 0.5 to 2.
         addRenderableWidget(new Slider(right, row, "machines.scale", 5, 20, Math.round(settings.machineScale * 10),
                 value -> settings.machineScale = value / 10.0F, value -> String.valueOf(value / 10.0F)));
-        row += ROW;
+        row += step;
         toggle(right, row, "machines.outline", () -> settings.machineOutline, value -> settings.machineOutline = value);
-        row += ROW;
+        row += step;
         toggle(right, row, "machines.manualAssign", () -> settings.manualAssign, value -> settings.manualAssign = value);
-        row += ROW;
+        row += step;
         field(right, row, COLUMN, "lan.port", String.valueOf(settings.lanPort), text -> {
             try {
                 int port = Integer.parseInt(text.trim());
@@ -81,21 +83,21 @@ public final class ConfigScreen extends Screen {
             }
         });
 
-        row += ROW;
+        row += step;
         addRenderableWidget(Button.builder(destination(), button -> {
             settings.pullPriority = settings.pullPriority.next();
             button.setMessage(destination());
         }).bounds(right, row, COLUMN, 20).build());
 
-        row = top + 7 * ROW;
+        row = top + 7 * step;
         int wide = 2 * COLUMN + 4;
         field(left, row, wide, "machines.hiddenCategories", join(settings.hiddenCategories),
                 text -> settings.hiddenCategories = new LinkedHashSet<>(split(text)));
-        row += ROW;
+        row += step;
         field(left, row, wide, "recipetabs.hidden", join(settings.tabHidden), text -> settings.tabHidden = split(text));
-        row += ROW;
+        row += step;
         field(left, row, wide, "recipetabs.order", join(settings.tabOrder), text -> settings.tabOrder = split(text));
-        row += ROW + 2;
+        row += step + 2;
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
                 .bounds(width / 2 - 75, row, 150, 20).build());
     }

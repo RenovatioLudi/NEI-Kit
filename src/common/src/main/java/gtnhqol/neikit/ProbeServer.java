@@ -1,6 +1,7 @@
 package gtnhqol.neikit;
 
 import gtnhqol.neikit.core.ProbeSchedule;
+import gtnhqol.neikit.preparation.Preparation;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -58,7 +59,8 @@ public final class ProbeServer {
             boolean readable = false;
             if (block instanceof AbstractFurnaceBlockEntity furnace) {
                 if (!furnace.getItem(0).isEmpty()) items.add(furnace.getItem(0).copy());
-                return new Packets.ProbeReply(request.sequence(), request.dimension(), pos, true, items, fluids);
+                return new Packets.ProbeReply(request.sequence(), request.dimension(), pos, true,
+                        Preparation.fitting(items, player), fluids);
             }
             if (block instanceof WorldlyContainer container) {
                 // As in the original, a machine the player couldn't open from here is not read.
@@ -75,7 +77,9 @@ public final class ProbeServer {
                         }
                     }
                 }
-            } else if (!(block instanceof net.minecraft.world.Container)) {
+            } else if (!(block instanceof net.minecraft.world.Container)
+                    // A modded machine can't say who may open it, so it is read only from as near as a container opens.
+                    && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64) {
                 List<ItemStack> handled = NeiKit.storage.insertableItems(block);
                 if (handled != null) {
                     readable = true;
@@ -88,7 +92,8 @@ public final class ProbeServer {
                 tanks.entrySet().stream().limit(Packets.MAX_STACKS).forEach(tank -> fluids.add(
                         new Packets.FluidAmount(BuiltInRegistries.FLUID.getKey(tank.getKey()).toString(), tank.getValue())));
             }
-            return readable ? new Packets.ProbeReply(request.sequence(), request.dimension(), pos, true, items, fluids) : none;
+            return readable ? new Packets.ProbeReply(request.sequence(), request.dimension(), pos, true,
+                    Preparation.fitting(items, player), fluids) : none;
         } catch (RuntimeException | LinkageError e) {
             // Another mod's container misbehaving must not take the server down.
             NeiKit.LOGGER.debug("Could not read the machine at {}", pos, e);

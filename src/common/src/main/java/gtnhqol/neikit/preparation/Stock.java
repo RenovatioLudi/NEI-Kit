@@ -60,14 +60,14 @@ final class Stock {
     int subscribed = -1;
     /** The player's game has asked for the area, so it shows what is stored. */
     boolean synced;
-    /** Stays the same through a respawn, unlike the player. */
-    private final Object connection;
+    /** Stays the same through a respawn, unlike the player. Weak, because it holds on to the player. */
+    private final WeakReference<Object> connection;
     /** Each slot as last saved, so that saving after a change doesn't write out every stack again. */
     private final CompoundTag[] written = new CompoundTag[SIZE];
 
     private Stock(ServerPlayer player) {
         owner = new WeakReference<>(player);
-        connection = player.connection;
+        connection = new WeakReference<>(player.connection);
         Arrays.fill(items, ItemStack.EMPTY);
     }
 
@@ -75,7 +75,7 @@ final class Stock {
         Stock stock = LOADED.get(player.getUUID());
         if (stock == null || stock.owner.get() != player) {
             // After a respawn the same game is still connected and still shows the area.
-            boolean synced = stock != null && stock.synced && stock.connection == player.connection;
+            boolean synced = stock != null && stock.synced && stock.connection.get() == player.connection;
             LOADED.values().removeIf(old -> old.owner.get() == null);
             stock = new Stock(player);
             stock.synced = synced;

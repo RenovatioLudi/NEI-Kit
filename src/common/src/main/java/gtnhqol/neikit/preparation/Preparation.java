@@ -268,12 +268,14 @@ public final class Preparation {
         Slots held = items.read(inventory(player));
         Slots before = held.copy();
         int staged = 0;
+        Map<Integer, Boolean> tooBig = new HashMap<>();
         for (int i = 2; i + 1 < args.length; i += 2) {
             ItemStack wanted = terminals.item(menu, args[i]);
             if (wanted.isEmpty()) continue;
             int kind = items.kind(wanted);
             int limit = items.limit.applyAsInt(kind);
-            Moves.Priority route = Stock.size(wanted, player) > Stock.STACK_BYTES ? Moves.Priority.PLAYER_ONLY : priority;
+            boolean big = tooBig.computeIfAbsent(kind, key -> Stock.size(wanted, player) > Stock.STACK_BYTES);
+            Moves.Priority route = big ? Moves.Priority.PLAYER_ONLY : priority;
             long room = Moves.room(held, kind, limit)
                     + (route == Moves.Priority.PLAYER_ONLY ? 0 : Moves.room(storage, capacity, kind, limit));
             // Never more out of the network than there is a place for.
@@ -292,6 +294,23 @@ public final class Preparation {
         }
         player.getInventory().setChanged();
         announce(player, staged);
+    }
+
+    /** The stacks from the front that one packet can carry. */
+    public static List<ItemStack> fitting(List<ItemStack> stacks, ServerPlayer player) {
+        long bytes = 0;
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack stack = stacks.get(i);
+            // A stack without data of its own is tiny, so only the others are measured.
+            //#if >=1.21.1
+            if (stack.getComponentsPatch().isEmpty()) continue;
+            //#else
+            if (!stack.hasTag()) continue;
+            //#endif
+            bytes += Stock.size(stack.copyWithCount(1), player);
+            if (bytes > Stock.STACK_BYTES) return new ArrayList<>(stacks.subList(0, i));
+        }
+        return stacks;
     }
 
     /**
