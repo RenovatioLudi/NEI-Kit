@@ -19,6 +19,7 @@ import net.fabricmc.loader.api.FabricLoader;
 //#if <=1.21.1
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.resources.ResourceLocation;
 //#else
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 //#endif
@@ -85,6 +86,11 @@ public final class FabricClient implements ClientModInitializer {
         ScreenEvents.BEFORE_INIT.register((client, screen, width, height) -> {
             Event<ScreenKeyboardEvents.AllowKeyPress> event = ScreenKeyboardEvents.allowKeyPress(screen);
             event.addPhaseOrdering(NeiKit.id("pull"), Event.DEFAULT_PHASE);
+            //#if 1.20.1
+            event.addPhaseOrdering(NeiKit.id("pull"), new ResourceLocation("notenoughitems", "early"));
+            //#elif 1.21.1
+            event.addPhaseOrdering(NeiKit.id("pull"), ResourceLocation.fromNamespaceAndPath("notenoughitems", "early"));
+            //#endif
             //#if <=1.21.1
             event.register(NeiKit.id("pull"), (current, key, scancode, modifiers) ->
                     !Client.keyPressed(current, key, scancode));

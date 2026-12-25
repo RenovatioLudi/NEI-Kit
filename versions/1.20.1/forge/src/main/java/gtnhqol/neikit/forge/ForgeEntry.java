@@ -2,6 +2,7 @@ package gtnhqol.neikit.forge;
 
 import gtnhqol.neikit.NeiKit;
 import gtnhqol.neikit.Packets;
+import gtnhqol.neikit.ProbeServer;
 import gtnhqol.neikit.client.Client;
 import gtnhqol.neikit.client.Commands;
 import gtnhqol.neikit.client.Gfx;
@@ -24,6 +25,8 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.IExtensionPoint;
@@ -62,6 +65,12 @@ public final class ForgeEntry {
             if (kind.toServer) receiveFromClient(channel, kind);
         }
         NeiKit.toPlayer = (player, payload) -> send(channels.get(payload.kind().id), player, payload);
+        MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
+            ProbeServer.clear();
+            Preparation.clear();
+        });
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
+                ProbeServer.forget(event.getEntity().getUUID()));
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ClientSide.init(FMLJavaModLoadingContext.get().getModEventBus(), channels);
         }

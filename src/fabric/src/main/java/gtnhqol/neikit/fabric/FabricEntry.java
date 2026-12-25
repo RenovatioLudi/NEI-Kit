@@ -2,7 +2,11 @@ package gtnhqol.neikit.fabric;
 
 import gtnhqol.neikit.NeiKit;
 import gtnhqol.neikit.Packets;
+import gtnhqol.neikit.ProbeServer;
+import gtnhqol.neikit.preparation.Preparation;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 //#if <=1.20.1
@@ -39,6 +43,12 @@ public final class FabricEntry implements ModInitializer {
         //#endif
 
         for (Packets.Kind<?> kind : Packets.all()) register(kind);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            ProbeServer.clear();
+            Preparation.clear();
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                ProbeServer.forget(handler.player.getUUID()));
     }
 
     private static <T extends Packets.Payload> void register(Packets.Kind<T> kind) {

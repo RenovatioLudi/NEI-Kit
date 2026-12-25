@@ -2,12 +2,16 @@ package gtnhqol.neikit.neoforge;
 
 import gtnhqol.neikit.NeiKit;
 import gtnhqol.neikit.Packets;
+import gtnhqol.neikit.ProbeServer;
 import gtnhqol.neikit.preparation.Preparation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -35,6 +39,12 @@ public final class NeoForgeMod {
             PayloadRegistrar registrar = event.registrar("1").optional();
             for (Packets.Kind<?> kind : Packets.all()) register(registrar, kind);
         });
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
+            ProbeServer.clear();
+            Preparation.clear();
+        });
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
+                ProbeServer.forget(event.getEntity().getUUID()));
     }
 
     private static <T extends Packets.Payload> void register(PayloadRegistrar registrar, Packets.Kind<T> kind) {

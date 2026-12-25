@@ -9,8 +9,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+//#if 1.20.1
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+//#else
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+//#endif
 
 /** Putting a recipe into a terminal's grid uses the Preparation Area before the network. */
 @Pseudo
@@ -22,22 +27,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class Ae2FillMixin {
 
     //#if 1.20.1
+    // Forge 1.20.1 does not bundle MixinExtras; Ae2Crafting holds a weak thread-local reference.
     @Inject(method = "serverPacketData", at = @At("HEAD"), expect = 1)
-    //#else
-    @Inject(method = "handleOnServer", at = @At("HEAD"), expect = 1)
-    //#endif
     private void neikit$startFilling(ServerPlayer player, CallbackInfo ci) {
         Ae2Crafting.filling(player);
     }
 
-    //#if 1.20.1
     @Inject(method = "serverPacketData", at = @At("RETURN"), expect = 1)
-    //#else
-    @Inject(method = "handleOnServer", at = @At("RETURN"), expect = 1)
-    //#endif
     private void neikit$stopFilling(ServerPlayer player, CallbackInfo ci) {
         Ae2Crafting.filling(null);
     }
+    //#else
+    @WrapMethod(method = "handleOnServer", expect = 1)
+    private void neikit$fill(ServerPlayer player, Operation<Void> original) {
+        Ae2Crafting.filling(player);
+        try {
+            original.call(player);
+        } finally {
+            Ae2Crafting.filling(null);
+        }
+    }
+    //#endif
 
     // Asked for each empty slot, after the grid's own items and before the network's.
     @Inject(method = "takeIngredientFromDisplacedItems", at = @At("RETURN"), cancellable = true, expect = 1)

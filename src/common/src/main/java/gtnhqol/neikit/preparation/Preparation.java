@@ -45,6 +45,10 @@ public final class Preparation {
     private Preparation() {
     }
 
+    public static void clear() {
+        Stock.clear();
+    }
+
     private static boolean enabled() {
         return playerData != null && NeiKit.settings.preparationEnabled;
     }

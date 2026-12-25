@@ -85,6 +85,10 @@ final class Stock {
         return stock;
     }
 
+    static void clear() {
+        LOADED.clear();
+    }
+
     static boolean isChest(ItemStack stack) {
         return stack.is(Items.CHEST);
     }

@@ -3,6 +3,7 @@ package gtnhqol.neikit.ae2;
 import appeng.api.networking.security.IActionSource;
 import appeng.menu.me.items.CraftingTermMenu;
 import gtnhqol.neikit.preparation.Preparation;
+import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,7 +24,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 public final class Ae2Crafting {
 
     /** The player whose recipe is being put into the grid right now. */
-    private static ServerPlayer filling;
+    private static final ThreadLocal<WeakReference<ServerPlayer>> FILLING = new ThreadLocal<>();
 
     private Ae2Crafting() {
     }
@@ -103,13 +104,16 @@ public final class Ae2Crafting {
     }
 
     public static void filling(ServerPlayer player) {
-        filling = player;
+        if (player == null) FILLING.remove();
+        else FILLING.set(new WeakReference<>(player));
     }
 
     /** A staged item for an empty grid slot of the recipe being put in, or empty. */
     public static ItemStack fill(Ingredient ingredient) {
-        if (filling == null) return ItemStack.EMPTY;
-        return Preparation.takeStaged(filling, ingredient::test, stack -> false);
+        WeakReference<ServerPlayer> ref = FILLING.get();
+        ServerPlayer player = ref == null ? null : ref.get();
+        if (player == null || !player.isAlive() || player.hasDisconnected()) return ItemStack.EMPTY;
+        return Preparation.takeStaged(player, ingredient::test, stack -> false);
     }
 
     /** Marks slots that staged items cover as neither missing nor to be autocrafted. Each item covers one slot. */
