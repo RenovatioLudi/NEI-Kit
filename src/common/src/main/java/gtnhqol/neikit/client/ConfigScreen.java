@@ -138,7 +138,14 @@ public final class ConfigScreen extends Screen {
     /** A labelled text field; the label takes the left part of the row. */
     private void field(int x, int y, int rowWidth, String key, String value, Consumer<String> set) {
         int labelWidth = Math.min(rowWidth / 2, 130);
+        //#if <=1.20.1
+        // This version's text widget centres its text and draws past its width, into the box.
+        String text = label(key).getString();
+        if (font.width(text) > labelWidth) text = font.plainSubstrByWidth(text, labelWidth - font.width("...")) + "...";
+        addRenderableWidget(new StringWidget(x, y + 5, labelWidth, 10, Component.literal(text), font).alignLeft());
+        //#else
         addRenderableWidget(new StringWidget(x, y + 5, labelWidth, 10, label(key), font));
+        //#endif
         EditBox box = new EditBox(font, x + labelWidth + 2, y + 1, rowWidth - labelWidth - 3, 18, label(key));
         box.setMaxLength(2000);
         box.setValue(value);
