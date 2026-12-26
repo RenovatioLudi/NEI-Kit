@@ -47,8 +47,9 @@ public final class FabricEntry implements ModInitializer {
             ProbeServer.clear();
             Preparation.clear();
         });
+        // Fabric can call this from the network thread
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                ProbeServer.forget(handler.player.getUUID()));
+                server.execute(() -> ProbeServer.forget(handler.player.getUUID())));
     }
 
     private static <T extends Packets.Payload> void register(Packets.Kind<T> kind) {
