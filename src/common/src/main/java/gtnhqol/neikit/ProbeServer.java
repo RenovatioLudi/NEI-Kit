@@ -70,7 +70,6 @@ public final class ProbeServer {
                 return new Packets.ProbeReply(request.sequence(), request.dimension(), pos, true,
                         Preparation.fitting(items, player), fluids);
             }
-            boolean near = player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64;
             if (block instanceof WorldlyContainer container) {
                 // As in the original, a machine the player couldn't open from here is not read.
                 if (!container.stillValid(player)) return none;
@@ -88,20 +87,19 @@ public final class ProbeServer {
                 }
             } else if (!(block instanceof net.minecraft.world.Container)
                     // A modded machine can't say who may open it, so it is read only from as near as a container opens.
-                    && near) {
+                    && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64) {
                 List<ItemStack> handled = NeiKit.storage.insertableItems(block);
                 if (handled != null) {
                     readable = true;
                     handled.stream().limit(Packets.MAX_STACKS).forEach(items::add);
                 }
             }
-            if (block instanceof WorldlyContainer || near) {
-                Map<Fluid, Long> tanks = NeiKit.storage.fluids(block);
-                if (tanks != null) {
-                    readable = true;
-                    tanks.entrySet().stream().limit(Packets.MAX_STACKS).forEach(tank -> fluids.add(
-                            new Packets.FluidAmount(BuiltInRegistries.FLUID.getKey(tank.getKey()).toString(), tank.getValue())));
-                }
+            // As in the original, tanks are read from as far as the request reaches.
+            Map<Fluid, Long> tanks = NeiKit.storage.fluids(block);
+            if (tanks != null) {
+                readable = true;
+                tanks.entrySet().stream().limit(Packets.MAX_STACKS).forEach(tank -> fluids.add(
+                        new Packets.FluidAmount(BuiltInRegistries.FLUID.getKey(tank.getKey()).toString(), tank.getValue())));
             }
             return readable ? new Packets.ProbeReply(request.sequence(), request.dimension(), pos, true,
                     Preparation.fitting(items, player), fluids) : none;

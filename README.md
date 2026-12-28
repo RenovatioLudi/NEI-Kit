@@ -5,7 +5,7 @@ A quality of life mod ported from [ChromaPIE's NEI Kit](https://github.com/Chrom
 ## Requirements
 The client needs NEI Rewrite 1.5.0 or newer. Without NEI Rewrite, only hiding recipe tabs works.
 
-The server side is optional. Install the mod there as well to use the Preparation Area and to have machine markers count what is already in a machine's inputs (for modded machines, only from within 8 blocks). Fabric also needs Fabric API (0.92.0 or newer on 1.20.1).
+The server side is optional. Install the mod there as well to use the Preparation Area and to have machine markers count what is already in a machine's inputs (a modded machine's item slots only from within 8 blocks, tanks from up to 64). Fabric also needs Fabric API (0.92.0 or newer on 1.20.1).
 
 ## Following a crafting tree
 Open the crafting tree of an NEI bookmark group and turn on the inventory snapshot. The HUD then lists the remaining steps in order:
