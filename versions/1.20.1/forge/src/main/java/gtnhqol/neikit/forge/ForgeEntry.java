@@ -126,8 +126,9 @@ public final class ForgeEntry {
                             event.getCamera().getPosition(), event.getPartialTick());
                 }
             });
-            // Before NEI's own key handler, which would otherwise take the pull key first.
-            MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ScreenEvent.KeyPressed.Pre event) -> {
+            // NEI's pull key. NEI cancels every key while its crafting tree is open, and on some versions its handler runs
+            // first, so cancelled presses are taken too.
+            MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, ScreenEvent.KeyPressed.Pre.class, event -> {
                 if (Client.keyPressed(event.getScreen(), event.getKeyCode(), event.getScanCode())) {
                     event.setCanceled(true);
                 }
