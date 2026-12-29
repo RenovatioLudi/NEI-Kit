@@ -1,5 +1,7 @@
 # NEI Kit
 
+[![CurseForge downloads](https://cf.way2muchnoise.eu/1899633.svg)](https://www.curseforge.com/minecraft/mc-mods/nei-kit-modern)
+
 A quality of life mod ported from [ChromaPIE's NEI Kit](https://github.com/ChromaPIE/nei-kit) (version 1.3.3, for Minecraft 1.7.10) to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with its author or the GTNH team.
 
 ## Requirements
