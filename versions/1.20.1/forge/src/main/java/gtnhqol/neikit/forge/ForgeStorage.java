@@ -78,6 +78,11 @@ final class ForgeStorage implements NeiKit.Storage {
         return found ? most : null;
     }
 
+    static boolean drainsInParts(ItemStack stack) {
+        return FluidUtil.getFluidHandler(stack.copyWithCount(1))
+                .map(handler -> handler.drain(1, IFluidHandler.FluidAction.SIMULATE).getAmount() == 1).orElse(false);
+    }
+
     static NeiKit.Contents contentsOf(ItemStack stack) {
         if (stack.isEmpty()) return null;
         FluidStack fluid = FluidUtil.getFluidContained(stack).orElse(FluidStack.EMPTY);

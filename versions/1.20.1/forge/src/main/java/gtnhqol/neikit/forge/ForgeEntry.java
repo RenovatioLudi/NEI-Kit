@@ -53,6 +53,7 @@ public final class ForgeEntry {
                         (remote, isServer) -> true));
         NeiKit.storage = new ForgeStorage();
         NeiKit.contentsOf = ForgeStorage::contentsOf;
+        NeiKit.drainsInParts = ForgeStorage::drainsInParts;
 
         NeiKit.init(FMLPaths.CONFIGDIR.get());
         Preparation.playerData = new ForgePlayerData();

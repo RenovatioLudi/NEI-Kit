@@ -25,6 +25,7 @@ public final class FabricEntry implements ModInitializer {
         NeiKit.init(FabricLoader.getInstance().getConfigDir());
         FabricPlayerData.register();
         NeiKit.contentsOf = FabricStorage::contentsOf;
+        NeiKit.drainsInParts = FabricStorage::drainsInParts;
         //#if 1.20.1
         if (FabricLoader.getInstance().isModLoaded("ae2")) gtnhqol.neikit.ae2.Ae2Terminals.register();
         //#endif

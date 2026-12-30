@@ -13,6 +13,8 @@ import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -67,6 +69,33 @@ final class FabricStorage implements NeiKit.Storage {
             here.forEach((fluid, amount) -> most.merge(fluid, amount / DROPLETS_PER_MB, Math::max));
         }
         return found ? most : null;
+    }
+
+    static boolean drainsInParts(ItemStack stack) {
+        // A slot of its own to hold the item, so that the container can change into the emptier one.
+        SingleVariantStorage<ItemVariant> slot = new SingleVariantStorage<>() {
+            @Override
+            protected ItemVariant getBlankVariant() {
+                return ItemVariant.blank();
+            }
+
+            @Override
+            protected long getCapacity(ItemVariant variant) {
+                return 1;
+            }
+        };
+        slot.variant = ItemVariant.of(stack);
+        slot.amount = 1;
+        Storage<FluidVariant> storage = FluidStorage.ITEM.find(stack.copyWithCount(1), ContainerItemContext.ofSingleSlot(slot));
+        if (storage == null) return false;
+        for (StorageView<FluidVariant> view : storage) {
+            if (view.isResourceBlank()) continue;
+            try (Transaction transaction = Transaction.openOuter()) {
+                // Never committed: the container stays as it is.
+                return storage.extract(view.getResource(), DROPLETS_PER_MB, transaction) == DROPLETS_PER_MB;
+            }
+        }
+        return false;
     }
 
     static NeiKit.Contents contentsOf(ItemStack stack) {

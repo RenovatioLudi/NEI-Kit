@@ -8,6 +8,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -55,6 +56,9 @@ public final class NeiKit {
 
     /** A filled fluid container: the fluid and the mB one of it holds. */
     public record Contents(net.minecraft.world.level.material.Fluid fluid, long amount) {}
+
+    /** Whether a single item of this stack can give up a part of its fluid, as a tank can and a bucket can't. */
+    public static Predicate<ItemStack> drainsInParts = stack -> false;
 
     /** The fluid inside a single item of this stack, or null. */
     public static Function<ItemStack, Contents> contentsOf = stack -> null;

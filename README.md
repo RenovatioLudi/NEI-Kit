@@ -33,7 +33,7 @@ AE2 is optional. It is supported on 1.20.1 (Forge, Fabric), 1.21.1 (NeoForge) an
 - In JEI's recipe screen, AE2's missing marks count the Preparation Area's items.
 
 ## Preparation Area
-A storage area for materials, kept with your player, including through death. Open it with the chest button in the bottom left of a container screen. Put plain chests in its chest slot to give it room: 27 slots per chest, up to 32 chests. Materials pulled from a chest, shulker box or ME terminal go there first; Ctrl-click the button to send them to your inventory first, or only there. You can craft in it with the stored items.
+A storage area for materials, kept with your player, including through death. Open it with the chest button in the bottom left of a container screen; on NEI's recipe screen the button is in the row next to NEI's own. Put plain chests in its chest slot to give it room: 27 slots per chest, up to 32 chests. Materials pulled from a chest, shulker box or ME terminal go there first; Ctrl-click the button to send them to your inventory first, or only there. You can craft in it with the stored items.
 
 ## Commands and settings
 `/neikit` opens the settings and `/neikit help` lists the commands. Settings are saved in `config/neikit.properties`.

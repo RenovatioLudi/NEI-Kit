@@ -10,8 +10,13 @@ public record Recipe(String key, String category, String title, boolean workbenc
      * @param options accepted ingredient ids, the chosen one first
      * @param perCraft amount one craft takes
      * @param consumed false for a tool or catalyst, which is needed once and not used up
+     * @param returns the id of what a craft hands back for it, such as the empty bucket, or null
      */
-    public record Input(List<String> options, long perCraft, boolean consumed) {
+    public record Input(List<String> options, long perCraft, boolean consumed, String returns) {
+        public Input(List<String> options, long perCraft, boolean consumed) {
+            this(options, perCraft, consumed, null);
+        }
+
         public long need(long crafts) {
             return consumed ? Math.multiplyExact(perCraft, crafts) : perCraft;
         }

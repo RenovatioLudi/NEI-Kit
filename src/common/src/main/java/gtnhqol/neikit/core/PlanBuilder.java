@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -43,11 +44,22 @@ public final class PlanBuilder {
         for (Recipe recipe : active) {
             for (Recipe.Output output : recipe.outputs()) producers.putIfAbsent(output.id(), recipe.key());
         }
+        // What a step hands back is there for a later step only once the first one has run. A worn tool that comes
+        // back as itself is no new item.
+        Map<String, String> returners = new HashMap<>();
+        for (Recipe recipe : active) {
+            for (Recipe.Input input : recipe.inputs()) {
+                if (input.returns() != null && !input.options().contains(input.returns())) {
+                    returners.putIfAbsent(input.returns(), recipe.key());
+                }
+            }
+        }
 
         Map<String, Long> held = new HashMap<>(stock);
         Map<String, Long> prepared = new HashMap<>(staged);
         Map<String, Plan.Step> crafts = new LinkedHashMap<>();
         Map<String, Set<String>> dependencies = new HashMap<>();
+        List<Map.Entry<String, String>> handedBack = new ArrayList<>();
         boolean workbench = true;
         for (Recipe recipe : active) {
             boolean waiting = false;
@@ -62,12 +74,12 @@ public final class PlanBuilder {
                 if (fromStaged > 0) usesStaged = true;
                 if (shortfall > 0) {
                     waiting = true;
-                    for (String option : input.options()) {
-                        String producer = producers.get(option);
-                        if (producer != null && !producer.equals(recipe.key())) {
-                            dependencies.computeIfAbsent(recipe.key(), key -> new LinkedHashSet<>()).add(producer);
-                            break;
-                        }
+                    String producer = first(producers, input.options(), recipe.key());
+                    String returner = first(returners, input.options(), recipe.key());
+                    if (producer != null) {
+                        dependencies.computeIfAbsent(recipe.key(), key -> new LinkedHashSet<>()).add(producer);
+                    } else if (returner != null) {
+                        handedBack.add(Map.entry(recipe.key(), returner));
                     }
                 }
                 demands.add(new Demand(Set.copyOf(input.options()), need, shortfall, fromStaged));
@@ -85,8 +97,31 @@ public final class PlanBuilder {
                     new Plan.Step(status, recipe.runs(), recipe.category(), recipe.title(), products, demands, recipe.key()));
             workbench &= recipe.workbench();
         }
+        // Added last, and not where the returning step needs this one first: the two would wait for each other.
+        for (Map.Entry<String, String> wait : handedBack) {
+            if (!dependsOn(dependencies, wait.getValue(), wait.getKey(), new HashSet<>())) {
+                dependencies.computeIfAbsent(wait.getKey(), key -> new LinkedHashSet<>()).add(wait.getValue());
+            }
+        }
         List<Plan.Step> blocked = order(steps, crafts, dependencies);
         return Plan.active(steps, blocked, materialsReady && blocked.isEmpty() && workbench);
+    }
+
+    /** The first other recipe that the map names for one of the options. */
+    private static String first(Map<String, String> recipes, List<String> options, String own) {
+        for (String option : options) {
+            String key = recipes.get(option);
+            if (key != null && !key.equals(own)) return key;
+        }
+        return null;
+    }
+
+    private static boolean dependsOn(Map<String, Set<String>> dependencies, String recipe, String other,
+            Set<String> seen) {
+        for (String next : dependencies.getOrDefault(recipe, Set.of())) {
+            if (next.equals(other) || seen.add(next) && dependsOn(dependencies, next, other, seen)) return true;
+        }
+        return false;
     }
 
     /** Takes up to {@code need} from the stock. Tools are reserved too, so two steps don't share one. */

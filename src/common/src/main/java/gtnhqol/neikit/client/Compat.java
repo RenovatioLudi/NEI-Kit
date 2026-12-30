@@ -1,6 +1,8 @@
 package gtnhqol.neikit.client;
 
 import java.net.URI;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.ClickEvent;
@@ -50,6 +52,19 @@ public final class Compat {
         return new ClickEvent(ClickEvent.Action.OPEN_URL, url);
         //#else
         return new ClickEvent.OpenUrl(URI.create(url));
+        //#endif
+    }
+
+    /** Whether the key bound to this mapping is held down. */
+    static boolean keyDown(Minecraft mc, KeyMapping mapping) {
+        int key = InputConstants.getKey(mapping.saveString()).getValue();
+        if (key < 0) return false;
+        //#if <=1.21.1
+        return InputConstants.isKeyDown(mc.getWindow().getWindow(), key);
+        //#elif <=26.2
+        return InputConstants.isKeyDown(mc.getWindow(), key);
+        //#else
+        return InputConstants.isKeyDown(key);
         //#endif
     }
 }

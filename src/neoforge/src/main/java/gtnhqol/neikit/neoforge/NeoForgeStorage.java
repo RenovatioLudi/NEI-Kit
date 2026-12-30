@@ -13,9 +13,11 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 //#if >=26.1.2
 import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.fluid.FluidUtil;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 //#else
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -112,6 +114,22 @@ final class NeoForgeStorage implements NeiKit.Storage {
             here.forEach((fluid, amount) -> most.merge(fluid, amount, Math::max));
         }
         return found ? most : null;
+    }
+
+    static boolean drainsInParts(ItemStack stack) {
+        //#if >=26.1.2
+        NeiKit.Contents contents = contentsOf(stack);
+        ResourceHandler<FluidResource> handler = contents == null ? null
+                : ItemAccess.forStack(stack.copyWithCount(1)).getCapability(Capabilities.Fluid.ITEM);
+        if (handler == null) return false;
+        try (Transaction transaction = Transaction.openRoot()) {
+            // Never committed: the container stays as it is.
+            return handler.extract(FluidResource.of(contents.fluid()), 1, transaction) == 1;
+        }
+        //#else
+        return FluidUtil.getFluidHandler(stack.copyWithCount(1))
+                .map(handler -> handler.drain(1, IFluidHandler.FluidAction.SIMULATE).getAmount() == 1).orElse(false);
+        //#endif
     }
 
     static NeiKit.Contents contentsOf(ItemStack stack) {

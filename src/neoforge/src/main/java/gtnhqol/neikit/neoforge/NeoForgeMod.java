@@ -25,6 +25,7 @@ public final class NeoForgeMod {
         NeiKit.storage = new NeoForgeStorage();
         Preparation.playerData = new NeoForgePlayerData();
         NeiKit.contentsOf = NeoForgeStorage::contentsOf;
+        NeiKit.drainsInParts = NeoForgeStorage::drainsInParts;
         //#if <=26.3
         if (ModList.get().isLoaded("ae2")) gtnhqol.neikit.ae2.Ae2Terminals.register();
         //#endif

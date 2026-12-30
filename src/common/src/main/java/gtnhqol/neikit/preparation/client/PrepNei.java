@@ -2,8 +2,10 @@ package gtnhqol.neikit.preparation.client;
 
 import codechicken.nei.NEIConfig;
 import codechicken.nei.api.API;
+import codechicken.nei.api.BarButton;
 import codechicken.nei.api.CraftingGrid;
 import codechicken.nei.api.IBookmarkContainerHandler;
+import codechicken.nei.api.RecipeButton;
 import codechicken.nei.api.RecipeTransferHandler;
 import codechicken.nei.recipe.RecipeView;
 import gtnhqol.neikit.NeiKit;
@@ -19,12 +21,15 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
@@ -105,6 +110,11 @@ final class PrepNei {
                 pullStored(screen.getMenu().containerId, items);
             }
         });
+        try {
+            recipeScreenButton();
+        } catch (LinkageError e) {
+            NeiKit.LOGGER.warn("This NEI version has no button bar to add to", e);
+        }
         chests(ContainerScreen.class);
         chests(ShulkerBoxScreen.class);
         // NEI's craft key then works in the area's grid, with inventory items, and so does its "Require Shift" preview.
@@ -124,6 +134,38 @@ final class PrepNei {
                 args[1] = most ? 64 : 1;
                 PrepClient.send(PrepPackets.FILL, args);
                 return null;
+            }
+        });
+    }
+
+    // NEI draws its recipe screen over the screen's own widgets, the area's button among them.
+    private static void recipeScreenButton() {
+        API.addBarButton(new BarButton() {
+            @Override
+            public boolean shows(Screen screen) {
+                return screen instanceof AbstractContainerScreen<?> && PrepClient.INSTANCE.available()
+                        && !API.getVisibleRecipes().isEmpty();
+            }
+
+            @Override
+            public RecipeButton.Texture texture(Screen screen, boolean hovered) {
+                String chest = "textures/gui/chest_" + NeiKit.settings.pullPriority.name().toLowerCase(Locale.ROOT);
+                return new RecipeButton.Texture(NeiKit.id(chest + ".png"), 0, 0, 12, 12, 12, 12, 0xFFFFFFFF);
+            }
+
+            @Override
+            public List<Component> tooltip(Screen screen) {
+                return PrepButton.lines();
+            }
+
+            @Override
+            public void onClick(Screen screen, int mouseButton) {
+                if (mouseButton != 0) return;
+                //#if <=1.21.1
+                PrepButton.press(Screen.hasControlDown());
+                //#else
+                PrepButton.press(Minecraft.getInstance().hasControlDown());
+                //#endif
             }
         });
     }

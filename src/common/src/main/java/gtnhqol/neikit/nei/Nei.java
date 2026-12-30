@@ -6,10 +6,12 @@ import codechicken.nei.api.BookmarkGroup;
 import codechicken.nei.api.BookmarkGroupId;
 import codechicken.nei.api.ChainPlan;
 import codechicken.nei.api.Hotkey;
+import codechicken.nei.api.IBookmarkContainerHandler;
 import codechicken.nei.api.RecipeId;
 import codechicken.nei.api.RecipeInfo;
 import codechicken.nei.api.RecipeTab;
 import codechicken.nei.bookmark.BookmarkGrid;
+import codechicken.nei.bookmark.PullMath;
 import codechicken.nei.bookmark.ReadableNumber;
 import codechicken.nei.bookmark.TreeState;
 import codechicken.nei.client.NEIKeys;
@@ -39,6 +41,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 //#endif
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 //#if >=26.1.2
 import net.minecraft.resources.Identifier;
 //#else
@@ -65,6 +68,7 @@ public final class Nei implements Viewer {
     private boolean broken;
     private Method containerPull;
     private Method containerAvailable;
+    private Method containerHandler;
     private Method pullGroup;
     private Method icon;
     private Tracked opened;
@@ -74,7 +78,15 @@ public final class Nei implements Viewer {
     private final Map<String, List<ItemStack>> catalysts = new HashMap<>();
     private final Map<RecipeId, Info> infos = new HashMap<>();
 
-    private record Info(String category, boolean crafting, boolean found) {}
+    private record Info(String category, boolean crafting, boolean found, Map<String, String> returns) {}
+
+    /** NEI's own tabs whose recipes are named the same in every language. Configs hold these names, so they stay. */
+    private static final Map<String, String> NAMED = Map.of("nei:shaped_crafting", "Shaped Crafting",
+            "nei:shapeless_crafting", "Shapeless Crafting", "nei:stonecutting", "Stonecutting",
+            "nei:smithing", "Smithing");
+    private final Map<String, String> tabTitles = new HashMap<>();
+    private final Map<String, String> tabIds = new HashMap<>();
+    private long tabsRead;
 
     private Nei(boolean calls) {
         this.calls = calls;
@@ -294,7 +306,8 @@ public final class Nei implements Viewer {
                         options.add(chosen);
                         slot.alternatives().stream().map(Nei.this::id)
                                 .filter(option -> !options.contains(option)).forEach(options::add);
-                        inputs.add(new Recipe.Input(options, slot.factor(), slot.consumed()));
+                        inputs.add(new Recipe.Input(options, slot.factor(), slot.consumed(),
+                                info(slot.recipe()).returns().get(chosen)));
                     }
                 }
                 if (outputs.isEmpty()) return;
@@ -306,16 +319,64 @@ public final class Nei implements Viewer {
         }
     }
 
-    /** The recipe's category and kind, and remembers its catalysts for machine markers. */
+    /** The recipe's category, kind and returned items, and remembers its catalysts for machine markers. */
     private Info info(RecipeId id) {
         Info info = infos.get(id);
         if (info == null || !info.found()) {
             RecipeInfo recipe = API.findRecipe(id).orElse(null);
-            info = recipe == null ? new Info("", false, false) : new Info(recipe.type(), recipe.crafting(), true);
-            if (recipe != null) catalysts.put(recipe.type(), recipe.catalysts());
+            if (recipe == null) {
+                info = new Info("", false, false, Map.of());
+            } else {
+                String category = canonical(recipe.type());
+                catalysts.put(category, recipe.catalysts());
+                Map<String, String> returns = new HashMap<>();
+                for (int i = 0; i < recipe.inputs().size(); i++) {
+                    ItemStack told = i < recipe.inputFacts().size() ? recipe.inputFacts().get(i).remainder()
+                            : ItemStack.EMPTY;
+                    for (ItemStack input : recipe.inputs().get(i)) {
+                        // NEI says nothing about the items a crafting table hands back.
+                        ItemStack back = told.isEmpty() && recipe.crafting() ? remainder(input) : told;
+                        if (!back.isEmpty()) returns.put(id(input), id(back));
+                    }
+                }
+                info = new Info(category, recipe.crafting(), true, returns);
+            }
             infos.put(id, info);
         }
         return info;
+    }
+
+    private static ItemStack remainder(ItemStack input) {
+        //#if <=1.21.1
+        var back = input.getItem().getCraftingRemainingItem();
+        return back == null ? ItemStack.EMPTY : new ItemStack(back);
+        //#else
+        var back = input.getItem().getCraftingRemainder();
+        return back == null ? ItemStack.EMPTY : back.create();
+        //#endif
+    }
+
+    /** NEI's tabs, read again at most every two seconds, as their titles follow the language. */
+    private void readTabs() {
+        if (!tabTitles.isEmpty() && System.nanoTime() - tabsRead < 2_000_000_000L) return;
+        tabsRead = System.nanoTime();
+        List<RecipeTab> tabs = API.getRecipeTabs();
+        if (tabs.isEmpty()) return;
+        tabTitles.clear();
+        tabIds.clear();
+        for (RecipeTab tab : tabs) {
+            tabTitles.put(tab.id(), tab.title());
+            tabIds.putIfAbsent(tab.title(), tab.id());
+        }
+    }
+
+    @Override
+    public String canonical(String name) {
+        if (!calls || NAMED.containsValue(name)) return name;
+        readTabs();
+        String id = tabTitles.containsKey(name) ? name : tabIds.get(name);
+        if (id == null) id = tabIds.get(RecipeView.displayTitle(name));
+        return id == null ? name : NAMED.getOrDefault(id, id);
     }
 
     @Override
@@ -323,12 +384,21 @@ public final class Nei implements Viewer {
         List<ItemStack> known = catalysts.get(category);
         if (known != null && !known.isEmpty()) return known;
         List<ItemStack> registered = API.catalystsFor(category);
-        return registered.isEmpty() ? Client.tabMachines(category) : registered;
+        if (registered.isEmpty()) registered = API.catalystsFor(title(category));
+        if (!registered.isEmpty()) return registered;
+        List<ItemStack> listed = Client.tabMachines(category);
+        return listed.isEmpty() ? Client.tabMachines(title(category)) : listed;
     }
 
     @Override
     public String title(String category) {
-        return category.isEmpty() ? "" : RecipeView.displayTitle(category);
+        if (category.isEmpty()) return "";
+        if (calls && !NAMED.containsValue(category)) {
+            readTabs();
+            String title = tabTitles.get(category);
+            if (title != null) return title;
+        }
+        return RecipeView.displayTitle(category);
     }
 
     @Override
@@ -340,6 +410,12 @@ public final class Nei implements Viewer {
     public ItemStack stack(String id) {
         ItemStack known = FluidDisplay.stackOf(id);
         if (!known.isEmpty()) return known;
+        // Nor a plain fluid, until NEI has seen it as a stack.
+        if (isFluid(id)) {
+            for (Fluid fluid : BuiltInRegistries.FLUID) {
+                if (id.equals(fluidId(fluid))) return FluidDisplay.stackOf(fluid);
+            }
+        }
         // NEI's lookup leaves out plain items, whose id is just the registry name.
         //#if >=26.1.2
         Identifier name = Identifier.tryParse(id);
@@ -392,6 +468,22 @@ public final class Nei implements Viewer {
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             NeiKit.LOGGER.debug("Could not ask NEI whether this container can be pulled from", e);
             return false;
+        }
+    }
+
+    @Override
+    public List<ItemStack> storage(Screen screen) {
+        if (!(screen instanceof AbstractContainerScreen<?> container)) return null;
+        try {
+            if (containerHandler == null) {
+                containerHandler = containerPullClass().getDeclaredMethod("handler", Screen.class);
+                containerHandler.setAccessible(true);
+            }
+            Object handler = containerHandler.invoke(null, screen);
+            return handler instanceof IBookmarkContainerHandler reader ? reader.getStorageStacks(container) : null;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            NeiKit.LOGGER.debug("Could not read this container through NEI", e);
+            return null;
         }
     }
 
@@ -472,6 +564,29 @@ public final class Nei implements Viewer {
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             NeiKit.LOGGER.warn("Could not pull materials through NEI", e);
         }
+    }
+
+    @Override
+    public boolean pullLacking(Screen screen, Selection group, List<ItemStack> held) {
+        List<ItemStack> source = storage(screen);
+        if (!(group instanceof Tracked tracked) || source == null) return false;
+        try {
+            Map<String, Long> lacking = PullMath.compute(Bookmarks.grid().groupItems(tracked.key.id()), Set.of(),
+                    amounts(held), amounts(source));
+            if (!lacking.isEmpty()) pull(lacking);
+            return true;
+        } catch (LinkageError | RuntimeException e) {
+            NeiKit.LOGGER.warn("Could not work out what is missing", e);
+            return false;
+        }
+    }
+
+    private Map<String, Long> amounts(List<ItemStack> stacks) {
+        Map<String, Long> amounts = new HashMap<>();
+        for (ItemStack stack : stacks) {
+            if (!stack.isEmpty()) amounts.merge(id(stack), (long) stack.getCount(), Long::sum);
+        }
+        return amounts;
     }
 
     @Override

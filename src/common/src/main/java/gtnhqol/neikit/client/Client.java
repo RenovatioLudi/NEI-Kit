@@ -6,6 +6,7 @@ import gtnhqol.neikit.core.PanelLayout;
 import gtnhqol.neikit.core.Plan;
 import gtnhqol.neikit.nei.Nei;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -28,6 +29,8 @@ public final class Client {
     private static Tabs tabs;
     private static boolean openConfig;
     private static boolean listening;
+    /** The craftable pull has run and its key is still held. */
+    private static boolean pullHeld;
     //#if <=1.21.1
     private static final Matrix4f viewProjection = new Matrix4f();
     private static Vec3 camera;
@@ -46,8 +49,12 @@ public final class Client {
             boolean alt = mc.hasAltDown();
             //#endif
             // NEI's "missing only" is Shift held.
+            if (missingOnly && !control && !alt) return pullLacking(screen, group);
             if (!control || missingOnly || alt || screen.getFocused() instanceof EditBox) return false;
-            return tracker.pullHovered(mc, screen, group);
+            // A held key pulls once.
+            if (pullHeld) return true;
+            pullHeld = tracker.pullHovered(mc, screen, group);
+            return pullHeld;
         }
 
         @Override
@@ -117,6 +124,15 @@ public final class Client {
         return tabs == null ? List.of() : tabs.machines(title);
     }
 
+    /** The hidden categories by the names steps carry; a config may still hold a tab's title. */
+    static Set<String> hiddenCategories() {
+        Viewer viewer = tracker.viewer;
+        if (viewer == null) return NeiKit.settings.hiddenCategories;
+        Set<String> hidden = new LinkedHashSet<>();
+        NeiKit.settings.hiddenCategories.forEach(category -> hidden.add(viewer.canonical(category)));
+        return hidden;
+    }
+
     /** Recipe categories for command completion: the plan's, the hidden ones, and any tab with a machine block. */
     static Set<String> knownCategories() {
         Set<String> categories = new LinkedHashSet<>();
@@ -125,8 +141,11 @@ public final class Client {
             if (step.category != null) categories.add(step.category);
         });
         plan.blocked.forEach(step -> categories.add(step.category));
-        categories.addAll(NeiKit.settings.hiddenCategories);
-        if (tabs != null) categories.addAll(tabs.machineTitles());
+        categories.addAll(hiddenCategories());
+        Viewer viewer = tracker.viewer;
+        if (tabs != null) {
+            tabs.machineTitles().forEach(title -> categories.add(viewer == null ? title : viewer.canonical(title)));
+        }
         return categories;
     }
 
@@ -139,6 +158,9 @@ public final class Client {
         if (openConfig && Compat.screen(mc) == null) {
             openConfig = false;
             Compat.setScreen(mc, new ConfigScreen(null));
+        }
+        if (pullHeld && (tracker.viewer.pullKey() == null || !Compat.keyDown(mc, tracker.viewer.pullKey()))) {
+            pullHeld = false;
         }
         tracker.tick(mc);
     }
@@ -225,6 +247,22 @@ public final class Client {
     }
     //#endif
 
+    /**
+     * NEI's "missing only" pull, with what the Preparation Area holds counted as carried; NEI counts only the
+     * inventory. False when that changes nothing, which leaves the pull to NEI.
+     */
+    private static boolean pullLacking(Screen screen, Viewer.Selection group) {
+        Minecraft mc = Minecraft.getInstance();
+        List<ItemStack> stored = tracker.stored.carried();
+        if (mc.player == null || stored.isEmpty() || tracker.stored.area(screen) != null
+                || !tracker.viewer.canPull(screen)) {
+            return false;
+        }
+        List<ItemStack> held = new ArrayList<>(stored);
+        for (int i = 0; i < 36; i++) held.add(mc.player.getInventory().getItem(i));
+        return tracker.viewer.pullLacking(screen, group, held);
+    }
+
     private static boolean pull(Screen screen, boolean control, boolean shift) {
         Minecraft mc = Minecraft.getInstance();
         Viewer viewer = tracker.viewer;
@@ -232,9 +270,12 @@ public final class Client {
         if (viewer.typing() || screen.getFocused() instanceof EditBox) return false;
         Viewer.Selection tree = viewer.tree(screen);
         if (tree == null) return false;
-        if (control && !shift) return tracker.take(mc, screen, tree);
+        if (control && !shift) {
+            if (!pullHeld) pullHeld = tracker.take(mc, screen, tree);
+            return pullHeld;
+        }
         if (!viewer.canPull(screen) || !tree.crafting()) return false;
-        viewer.pullGroup(tree, shift);
+        if (!shift || !pullLacking(screen, tree)) viewer.pullGroup(tree, shift);
         return true;
     }
 }

@@ -132,6 +132,12 @@ public final class PrepMenu extends AbstractContainerMenu {
     //#else
     public void clicked(int slot, int button, net.minecraft.world.inventory.ClickType input, Player who) {
     //#endif
+        // Ctrl+drop on the result throws out one craft, like the drop key alone.
+        //#if >=26.1.2
+        if (slot == RESULT && input == net.minecraft.world.inventory.ContainerInput.THROW) button = 0;
+        //#else
+        if (slot == RESULT && input == net.minecraft.world.inventory.ClickType.THROW) button = 0;
+        //#endif
         if (who.isAlive()) super.clicked(slot, button, input, who);
     }
 
@@ -211,6 +217,8 @@ public final class PrepMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack before = stack.copy();
         if (index == RESULT) {
+            // Only a result that fits as a whole is crafted.
+            if (!fitsInventory(stack)) return ItemStack.EMPTY;
             //#if >=26.1.2
             stack.getItem().onCraftedBy(stack, who);
             //#else
@@ -229,8 +237,18 @@ public final class PrepMenu extends AbstractContainerMenu {
         else slot.setChanged();
         if (stack.getCount() == before.getCount()) return ItemStack.EMPTY;
         slot.onTake(who, stack);
-        if (index == RESULT) drop(who, stack);
         return before;
+    }
+
+    private boolean fitsInventory(ItemStack stack) {
+        int room = 0;
+        for (int i = INVENTORY; i < END; i++) {
+            Slot slot = slots.get(i);
+            ItemStack held = slot.getItem();
+            if (held.isEmpty()) room += slot.getMaxStackSize(stack);
+            else if (Items.same(held, stack)) room += Math.max(0, slot.getMaxStackSize(held) - held.getCount());
+        }
+        return room >= stack.getCount();
     }
 
     // Not moveItemStackTo: it would merge past the slot's limit of 32 on some versions.

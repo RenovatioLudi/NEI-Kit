@@ -87,7 +87,8 @@ public final class Tabs {
     List<ItemStack> machines(String title) {
         boolean crafting = title.equals("Shaped Crafting") || title.equals("Shapeless Crafting");
         return categories.stream()
-                .filter(category -> category.title().equals(title) || crafting && category.id().equals("minecraft:crafting"))
+                .filter(category -> category.title().equals(title) || category.id().equals(title)
+                        || crafting && category.id().equals("minecraft:crafting"))
                 .flatMap(category -> category.machines().stream()).toList();
     }
 

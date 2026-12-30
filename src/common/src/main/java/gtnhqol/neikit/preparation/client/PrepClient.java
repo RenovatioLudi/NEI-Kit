@@ -56,7 +56,7 @@ public final class PrepClient implements Stored {
     private int nextRequest;
     private final Map<Integer, Pending> pending = new HashMap<>();
 
-    private record Pending(int slot, List<Layout.Want> wants, String recipe, String id) {}
+    private record Pending(int slot, List<Layout.Want> wants, List<Layout.Cell> cells, String id) {}
 
     // The recipe tree behind the grouping.
     private List<Layout.Want> wants = List.of();
@@ -169,9 +169,15 @@ public final class PrepClient implements Stored {
             Pending request = pending.remove(notice.first());
             if (request == null) return;
             int count = notice.second();
-            if (count > 0 && request.recipe() != null && request.wants() == wants) {
-                taken.add(new Layout.Credit(request.recipe(), request.id(), count));
-                layoutRevision++;
+            if (request.id() == null || request.wants() != wants) return;
+            for (Layout.Cell cell : request.cells()) {
+                int used = Math.min(cell.count(), count);
+                // A filled container counts for its fluid, which is not taken item by item.
+                if (used > 0 && cell.recipe() != null && cell.fluidUse() <= 0) {
+                    taken.add(new Layout.Credit(cell.recipe(), request.id(), used));
+                    layoutRevision++;
+                }
+                count -= used;
             }
         }
     }
@@ -208,16 +214,16 @@ public final class PrepClient implements Stored {
         return pending.values().stream().anyMatch(request -> request.slot() == slot);
     }
 
-    /** One click on a shown stack; the answer comes back as TAKEN. */
-    void take(int window, Layout.Cell cell, int amount, int mode, int button) {
-        if (!available() || cell.source() < 0 || amount <= 0 || waiting(cell.source())) return;
+    /** One click on the shown parts of a stored stack; the answer comes back as TAKEN. False while one is on its way. */
+    boolean take(int window, List<Layout.Cell> cells, int amount, int mode, int button) {
+        int source = cells.get(0).source();
+        if (!available() || source < 0 || amount <= 0 || waiting(source)) return false;
         int request = ++nextRequest;
         Viewer viewer = Client.viewer();
-        String id = viewer == null || cell.recipe() == null ? null : viewer.id(stacks[cell.source()]);
-        // A filled container counts for its fluid, which is not taken item by item.
-        String recipe = cell.fluidUse() > 0 ? null : cell.recipe();
-        pending.put(request, new Pending(cell.source(), wants, recipe, id));
-        send(PrepPackets.TAKE, window, request, cell.source(), versions[cell.source()], amount, mode, button);
+        String id = viewer == null ? null : viewer.id(stacks[source]);
+        pending.put(request, new Pending(source, wants, cells, id));
+        send(PrepPackets.TAKE, window, request, source, versions[source], amount, mode, button);
+        return true;
     }
 
     // What the tracker asks.

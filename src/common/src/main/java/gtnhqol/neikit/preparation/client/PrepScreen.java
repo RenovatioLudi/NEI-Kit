@@ -7,7 +7,9 @@ import gtnhqol.neikit.preparation.PrepPackets;
 import gtnhqol.neikit.preparation.logic.Layout;
 import gtnhqol.neikit.preparation.logic.Moves;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -388,7 +390,7 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
     private void take(Layout.Cell cell, int amount, int mode, int button) {
         ItemStack stack = content(cell);
         if (stack.isEmpty()) return;
-        client.take(menu.containerId, cell, Math.min(amount, Math.min(stack.getCount(),
+        client.take(menu.containerId, List.of(cell), Math.min(amount, Math.min(stack.getCount(),
                 Math.min(64, stack.getMaxStackSize()))), mode, button);
     }
 
@@ -412,15 +414,48 @@ public final class PrepScreen extends AbstractContainerScreen<PrepMenu> {
     /** Double-click: tops up the held stack from every shown stack of the same item. */
     private void collect(ItemStack held) {
         int room = Math.min(64, held.getMaxStackSize()) - held.getCount();
+        // One request for each stored stack, however many groups show a part of it.
+        Map<Integer, List<Layout.Cell>> parts = new LinkedHashMap<>();
         for (int i = 0; i < Layout.PAGE && room > 0; i++) {
             Layout.Cell cell = cell(i);
             ItemStack stack = content(cell);
-            if (stack.isEmpty() || !PrepTransfer.same(stack, held)) continue;
-            int amount = Math.min(room, stack.getCount());
-            take(cell, amount, Moves.COLLECT, 0);
-            room -= amount;
+            if (!stack.isEmpty() && PrepTransfer.same(stack, held)) {
+                parts.computeIfAbsent(cell.source(), source -> new ArrayList<>()).add(cell);
+            }
+        }
+        for (List<Layout.Cell> cells : parts.values()) {
+            if (room <= 0) break;
+            int shownCount = cells.stream().mapToInt(cell -> content(cell).getCount()).sum();
+            int amount = Math.min(room, Math.min(shownCount, client.stack(cells.get(0).source()).getCount()));
+            if (client.take(menu.containerId, cells, amount, Moves.COLLECT, 0)) room -= amount;
         }
     }
+
+    // A double-click on the inventory gathers from the stored items too, after the slots themselves.
+    @Override
+    //#if >=26.4
+    protected void slotClicked(net.minecraft.client.gui.components.inventory.SlotWidget slot, int index, int button,
+            net.minecraft.world.inventory.ContainerInput input) {
+        super.slotClicked(slot, index, button, input);
+        if (input == net.minecraft.world.inventory.ContainerInput.PICKUP_ALL && button == 0 && !menu.getCarried().isEmpty()) {
+            collect(menu.getCarried());
+        }
+    }
+    //#elif >=26.1.2
+    protected void slotClicked(Slot slot, int index, int button, net.minecraft.world.inventory.ContainerInput input) {
+        super.slotClicked(slot, index, button, input);
+        if (input == net.minecraft.world.inventory.ContainerInput.PICKUP_ALL && button == 0 && !menu.getCarried().isEmpty()) {
+            collect(menu.getCarried());
+        }
+    }
+    //#else
+    protected void slotClicked(Slot slot, int index, int button, net.minecraft.world.inventory.ClickType input) {
+        super.slotClicked(slot, index, button, input);
+        if (input == net.minecraft.world.inventory.ClickType.PICKUP_ALL && button == 0 && !menu.getCarried().isEmpty()) {
+            collect(menu.getCarried());
+        }
+    }
+    //#endif
 
     private boolean drag(double x, double y, boolean shift) {
         if (!pressed) return false;

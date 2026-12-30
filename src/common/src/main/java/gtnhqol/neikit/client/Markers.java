@@ -101,7 +101,7 @@ final class Markers {
             return false;
         }
         probes.tick();
-        String stamp = settings.manualAssign + " " + settings.machineRadius + " " + settings.hiddenCategories;
+        String stamp = settings.manualAssign + " " + settings.machineRadius + " " + Client.hiddenCategories();
         boolean changed = level != mc.level || plan != current || !pullCategories.equals(wanted) || !stamp.equals(settingsStamp);
         if (level != mc.level) probes.clear();
         if (changed) {
@@ -126,7 +126,7 @@ final class Markers {
         stepsByCategory.clear();
         blocksByCategory.clear();
         categoriesByBlock.clear();
-        Set<String> hidden = NeiKit.settings.manualAssign ? Set.of() : NeiKit.settings.hiddenCategories;
+        Set<String> hidden = NeiKit.settings.manualAssign ? Set.of() : Client.hiddenCategories();
         List<Plan.Step> all = new ArrayList<>(plan.steps);
         all.addAll(plan.blocked);
         for (Plan.Step step : all) {
@@ -171,7 +171,9 @@ final class Markers {
 
     private List<Candidate> assigned(LocalPlayer player, Assignments assignments) {
         List<Candidate> found = new ArrayList<>();
-        assignments.current(Minecraft.getInstance()).forEach((pos, category) -> {
+        assignments.current(Minecraft.getInstance()).forEach((pos, kept) -> {
+            // An older assignment may hold the tab's title.
+            String category = viewer == null ? kept : viewer.canonical(kept);
             if (!stepsByCategory.containsKey(category) || !level.hasChunkAt(pos) || !inReach(player, pos)) return;
             BlockState state = level.getBlockState(pos);
             if (!blocks(category).contains(state.getBlock())) return;

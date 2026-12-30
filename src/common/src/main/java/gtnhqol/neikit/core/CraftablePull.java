@@ -15,8 +15,11 @@ import java.util.Set;
 public final class CraftablePull {
     private CraftablePull() {}
 
-    /** A filled container in stock: {@code count} of item {@code id}, each holding {@code amount} mB of {@code fluid}. */
-    public record Tank(String id, String fluid, long amount, long count, boolean onHand) {}
+    /**
+     * A filled container in stock: {@code count} of item {@code id}, each holding {@code amount} mB of {@code fluid}.
+     * What is left in an opened one serves a later recipe only if it is {@code shared}; a bucket is used up whole.
+     */
+    public record Tank(String id, String fluid, long amount, long count, boolean onHand, boolean shared) {}
 
     /**
      * @param recipes chain recipes with their craft counts
@@ -126,12 +129,13 @@ public final class CraftablePull {
                 if (!tank.fluid().equals(fluid) || tank.count() <= 0 || tank.amount() <= 0) continue;
                 long wanted = (need - got + tank.amount() - 1) / tank.amount();
                 long used = Math.min(wanted, tank.count());
-                tanks.set(i, new Tank(tank.id(), tank.fluid(), tank.amount(), tank.count() - used, tank.onHand()));
+                tanks.set(i, new Tank(tank.id(), tank.fluid(), tank.amount(), tank.count() - used, tank.onHand(),
+                        tank.shared()));
                 if (!tank.onHand()) pulled.merge(tank.id(), used, Long::sum);
                 long filled = used * tank.amount();
                 long take = Math.min(filled, need - got);
                 got += take;
-                if (filled > take) opened.merge(fluid, filled - take, Long::sum);
+                if (filled > take && tank.shared()) opened.merge(fluid, filled - take, Long::sum);
             }
             return got;
         }

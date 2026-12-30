@@ -75,6 +75,9 @@ public interface Viewer {
     /** True when the viewer can take items out of this screen's container. */
     boolean canPull(Screen screen);
 
+    /** What the viewer reads as this screen's storage, or null. */
+    List<ItemStack> storage(Screen screen);
+
     /** The viewer's "pull materials" key. */
     KeyMapping pullKey();
 
@@ -82,6 +85,9 @@ public interface Viewer {
 
     /** NEI's short form of a large number. */
     String shortNumber(long value);
+
+    /** The name this category is kept under, given that name or the title on its tab. */
+    String canonical(String category);
 
     /** The recipe category's title as shown to the player. */
     String title(String category);
@@ -109,6 +115,9 @@ public interface Viewer {
 
     /** The viewer's own "pull materials" for a whole group; {@code missing} leaves out what is already carried. */
     void pullGroup(Selection group, boolean missing);
+
+    /** Pulls what the group needs from the screen's storage beyond {@code held}. False when it couldn't be tried. */
+    boolean pullLacking(Screen screen, Selection group, List<ItemStack> held);
 
     /** Moves up to these amounts into the player's inventory from the open container. */
     void pull(Map<String, Long> amounts);

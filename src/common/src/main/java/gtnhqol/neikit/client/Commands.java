@@ -112,7 +112,8 @@ public final class Commands {
     private static String category(BiConsumer<ChatFormatting, Message> say, String text) {
         Viewer viewer = Client.tracker().viewer;
         if (viewer != null) {
-            if (!viewer.catalysts(text).isEmpty()) return text;
+            String kept = viewer.canonical(text);
+            if (!viewer.catalysts(kept).isEmpty()) return kept;
             List<String> matches = Client.knownCategories().stream()
                     .filter(id -> id.equalsIgnoreCase(text) || viewer.title(id).equalsIgnoreCase(text)).toList();
             if (matches.size() == 1) return matches.get(0);
@@ -151,7 +152,7 @@ public final class Commands {
         Block block = mc.level.getBlockState(pos).getBlock();
         Viewer viewer = Client.tracker().viewer;
         if (!Markers.blocksOf(viewer, category).contains(block)) {
-            say.accept(ChatFormatting.YELLOW, new Message("incompatible", category));
+            say.accept(ChatFormatting.YELLOW, new Message("incompatible", viewer.title(category)));
             return;
         }
         assignments.assign(mc, pos, category);
@@ -174,12 +175,14 @@ public final class Commands {
         String category = settings.hiddenCategories.contains(id) ? id : category(say, id);
         if (category == null) return;
         Set<String> hidden = new java.util.LinkedHashSet<>(settings.hiddenCategories);
-        if (shown) hidden.remove(category);
+        Viewer viewer = Client.tracker().viewer;
+        // An older config may hold the same category under its tab's title.
+        if (shown) hidden.removeIf(kept -> kept.equals(category)
+                || viewer != null && viewer.canonical(kept).equals(viewer.canonical(category)));
         else hidden.add(category);
         settings.hiddenCategories = hidden;
         NeiKit.saveSettings();
         Client.applyConfig();
-        Viewer viewer = Client.tracker().viewer;
         say.accept(ChatFormatting.GREEN,
                 new Message(shown ? "displayOn" : "displayOff", viewer == null ? category : viewer.title(category)));
     }

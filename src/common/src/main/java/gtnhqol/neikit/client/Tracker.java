@@ -54,7 +54,8 @@ final class Tracker {
     private boolean shareNoticeShown;
     private Pull pull;
 
-    private record Pull(Viewer.Selection group, Screen screen, Viewer.Chain chain, Set<String> fluidCategories) {}
+    private record Pull(Viewer.Selection group, Object version, Screen screen, Viewer.Chain chain,
+            Set<String> fluidCategories) {}
 
     Tracker(Viewer viewer, Assignments assignments) {
         this.viewer = viewer;
@@ -92,7 +93,7 @@ final class Tracker {
         lan.publish(plan, code, Language.getInstance().isDefaultRightToLeft(), I18n::get);
         if (viewer == null) return;
         if (pull != null && (Compat.screen(mc) != pull.screen() || mc.player == null || !pull.group().alive()
-                || !pull.group().crafting())) {
+                || !pull.group().crafting() || !pull.version().equals(pull.group().version()))) {
             pull = null;
         }
         Set<String> wanted = pull == null ? Set.of() : pull.fluidCategories();
@@ -267,7 +268,7 @@ final class Tracker {
                 fluids.add(recipe.category());
             }
         }
-        Pull next = new Pull(group, screen, chain, fluids);
+        Pull next = new Pull(group, group.version(), screen, chain, fluids);
         // Machine tanks are asked first, so fluid already in a machine isn't fetched again.
         if (fluids.isEmpty() || !NeiKit.serverHasMod.getAsBoolean()) run(mc, next);
         else pull = next;
@@ -294,9 +295,10 @@ final class Tracker {
                 sourceStacks.add(stack);
             }
         } else {
-            if (network != null) {
-                // A terminal's own slots are not storage.
-                for (ItemStack stack : network) {
+            // A terminal's own slots are not storage; NEI's handler for the screen knows what its network holds.
+            List<ItemStack> listed = network != null ? network : viewer.storage(screen);
+            if (listed != null) {
+                for (ItemStack stack : listed) {
                     add(source, stack);
                     sourceStacks.add(stack);
                 }
@@ -337,7 +339,11 @@ final class Tracker {
         counts.forEach((id, count) -> {
             NeiKit.Contents contents = NeiKit.contentsOf.apply(first.get(id).copyWithCount(1));
             if (contents != null && contents.amount() > 0) {
-                into.add(new CraftablePull.Tank(id, viewer.fluidId(contents.fluid()), contents.amount(), count, onHand));
+                ItemStack stack = first.get(id);
+                boolean shared = contents.amount() > 1 && (count <= 1 || stack.getMaxStackSize() <= 1)
+                        && NeiKit.drainsInParts.test(stack.copyWithCount(1));
+                into.add(new CraftablePull.Tank(id, viewer.fluidId(contents.fluid()), contents.amount(), count, onHand,
+                        shared));
             }
         });
     }
